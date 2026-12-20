@@ -35,7 +35,7 @@ A huge thank you to our supporters keeping HPR active!
   <img src="https://img.shields.io/badge/language-C%2B%2B23-orange?style=flat-square" />
   <img src="https://img.shields.io/badge/UI-Slint_1.18.1-purple?style=flat-square" />
   <img src="https://img.shields.io/badge/DB-SQLite3_bundled-lightgrey?style=flat-square" />
-  <img src="https://img.shields.io/badge/platforms-Windows_%7C_Linux-informational?style=flat-square" />
+  <img src="https://img.shields.io/badge/platforms-Linux_(Windows_unmaintained)-informational?style=flat-square" />
   <img src="https://img.shields.io/badge/telemetry-opt--in_only-yellow?style=flat-square" />
   <a href="https://discord.gg/G534HmrW75"><img src="https://img.shields.io/badge/Discord-Join_Server-5865F2?style=flat-square&logo=discord&logoColor=white" alt="Discord" /></a>
 </p>
@@ -138,7 +138,7 @@ At any point you get three things live:
 
 ## Platform Support
 
-HPR features native, lightweight tracking backends for major Linux desktop environments, window managers, and Windows.
+HPR features native, lightweight tracking backends for major Linux desktop environments, window managers, and legacy Windows (unmaintained).
 
 | OS | Desktop / WM | Session Type | Tracking Backend | Setup Required | Status |
 |:---|:---|:---|:---|:---|:---|
@@ -203,7 +203,10 @@ curl -fsSL https://raw.githubusercontent.com/plexescor/HPR/main/install.sh | bas
 <!-- -->
 ---
 
-**Windows**
+**Windows (⚠️ No longer officially supported — unmaintained / build from source only)**
+
+> [!WARNING]
+> Official Windows releases have been discontinued. The instructions below apply only to older releases or community/source builds.
 
 Download and run the setup executable. The Inno Setup installer handles placing `aliases.csv`, `tabAliases.csv`, `config.csv`, and the `ui/` folder into your config directory. It also drops the latest default UI into `ui-REFERENCEONLY/` every update so you always have a clean reference to diff against.
 
@@ -258,7 +261,7 @@ In the UI, toggle display mode with the **Tab View** and **Site View** buttons:
 HPR tracks which project you are currently working in, not just whether the editor is open. No editor extensions, plugins, or marketplace installs are required.
 
 > [!NOTE]
-> On Windows, HPR currently supports only 64-bit JetBrains IDEs. 32-bit builds are not supported.
+> On Windows (no longer officially supported), HPR only supported 64-bit JetBrains IDEs. 32-bit builds are not supported.
 
 ### IDE & Code Editor Support Matrix
 
@@ -376,7 +379,7 @@ HPR supports external themes loaded dynamically at runtime. No recompilation nee
 
 Themes live in:
 - **Linux**: `~/.config/HPR/themes/`
-- **Windows**: `%APPDATA%\HPR\HPR_Config\themes\`
+- **Windows (unmaintained)**: `%APPDATA%\HPR\HPR_Config\themes\`
 
 Each theme is a subfolder containing an `app-window.slint` (the layout), a required `metadata.csv` (name, author, version info), and up to 9 preview images (`1.png` through `9.png`).
 
@@ -425,7 +428,7 @@ Each extension runs in its own isolated VM on a dedicated background thread, com
 
 ```
 Linux:   ~/.config/HPR/extensions/
-Windows: %APPDATA%\HPR\HPR_Config\extensions\
+Windows (unmaintained): %APPDATA%\HPR\HPR_Config\extensions\
 ```
 
 HPR scans recursively, so subdirectory organization like `extensions/my-backend/sway.lua` works fine.
@@ -484,7 +487,7 @@ end
 
 HPR lives in your system tray and keeps running when you close the window. The only way to quit is through the tray.
 
-**Windows:** Right click for a context menu with **Show HPR** and **Quit**. Closing the window hides to tray.
+**Windows (unmaintained):** Right click for a context menu with **Show HPR** and **Quit**. Closing the window hides to tray.
 
 **Linux (Waybar, KDE, Cinnamon):** HPR registers as a `org.kde.StatusNotifierItem` on the session D-Bus. No GTK. No Qt. Pure `libdbus-1`. Left or right click opens HPR. Middle click quits. Waybar routes both left and right click to the same D-Bus method - this is a Waybar limitation.
 
@@ -559,7 +562,7 @@ use-interpreter,true
 ### How Themes Work
 
 Themes are loaded from:
-- **Windows**: `%APPDATA%\HPR\HPR_Config\themes\`
+- **Windows (unmaintained)**: `%APPDATA%\HPR\HPR_Config\themes\`
 - **Linux**: `~/.config/HPR/themes\`
 
 Each theme lives in its own subdirectory and must contain:
@@ -599,7 +602,7 @@ cd HPR
 ./installDependencies.sh
 ```
 
-**Windows:** run `installDependencies.bat`.
+**Windows (unmaintained / build from source only):** run `installDependencies.bat`.
 
 > [!NOTE]
 > On Linux, Always use Ninja, dont use Make as it causes compilation errors by injecting weird env vars during compilation of slint
@@ -650,7 +653,7 @@ If HPR has been useful to you, a Ko-fi helps keep development going: [ko-fi.com/
 <p align="center">
   <sub>
     Active development &nbsp;|&nbsp; v0.9.14 &nbsp;|&nbsp;
-    Hyprland · GNOME · KDE Plasma · Cinnamon · niri · Windows 10/11 &nbsp;|&nbsp;
+    Hyprland · GNOME · KDE Plasma · Cinnamon · niri · Windows 10/11 (unmaintained) &nbsp;|&nbsp;
     C++23 · Slint 1.18.1 · SQLite3 amalgamation · sqlite_modern_cpp · Lua 5.4 · sol2
   </sub>
 </p>
