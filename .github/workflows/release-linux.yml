@@ -51,7 +51,7 @@ jobs:
       - name: Install latest stable Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Cache Cargo registry and git dependencies
+      - name: Cache Cargo registry, git deps, and compiled Slint artifacts
         uses: actions/cache@v4
         with:
           path: |
@@ -59,6 +59,7 @@ jobs:
             ~/.cargo/registry/index/
             ~/.cargo/registry/cache/
             ~/.cargo/git/db/
+            build/cargo/
           key: ${{ runner.os }}-cargo-${{ hashFiles('CMakeLists.txt') }}
           restore-keys: |
             ${{ runner.os }}-cargo-
