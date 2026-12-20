@@ -71,6 +71,11 @@ int main(int argc, char *argv[])
 		return ExtensionApiStub::createExtensionScaffold(argv[2]);
 	}
 
+	if (argc >= 2 && std::string_view(argv[1]) == "refresh")
+	{
+		return ExtensionApiStub::refreshExtensionStub();
+	}
+
 	if (argc >= 2 && std::string_view(argv[1]) == "run")
 	{
 		for (int i = 2; i < argc; ++i)
