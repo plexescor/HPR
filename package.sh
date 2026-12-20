@@ -20,13 +20,13 @@ if [ ! -d "$BUILD_DIR" ]; then
     exit 1
 fi
 
-VERSION="${1:-}"
-if [ -z "$VERSION" ] && [ -f "$SCRIPT_DIR/src/appState/appState.cpp" ]; then
+VERSION=""
+if [ -f "$SCRIPT_DIR/src/appState/appState.cpp" ]; then
     VERSION=$(grep -oP 'APP_VERSION\s*=\s*"\K[^"]+' "$SCRIPT_DIR/src/appState/appState.cpp" | head -n 1 || true)
 fi
 
 if [ -z "$VERSION" ]; then
-    echo "Error: Could not determine APP_VERSION. Pass a version explicitly: ./package.sh <version>" >&2
+    echo "Error: Could not determine APP_VERSION from src/appState/appState.cpp." >&2
     exit 1
 fi
 

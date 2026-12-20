@@ -937,7 +937,7 @@ inline std::string makeExtensionTemplate(const std::string &extensionName)
 		   extensionName +
 		   "\"\n"
 		   "HPR.versionSupport = { \""
-		   "0.9.14\" }\n"
+		   "0.9.15\" }\n"
 		   "\n"
 		   "---Called once when the extension loads.\n"
 		   "---Return sleep interval in ms for onTick (default: 1000).\n"

@@ -615,9 +615,8 @@ cmake --build build --parallel 8
 # Symlink build/HPR to /usr/local/bin/HPR and /usr/local/bin/hpr
 ./addToPath.sh
 
-# Stage, strip binaries, and create build/HPRv<version>-Linux.zip + build/UPDATE_PACKAGE_LINUX.zip
-./package.sh            # reads APP_VERSION automatically
-./package.sh 0.9.15     # optional explicit version override
+# Stage, strip binaries, and create build/HPRv<version>-Linux.zip + build/UPDATE_PACKAGE_LINUX.zip (reads APP_VERSION)
+./package.sh
 ```
 
 > HPR uses slightly patched versions of `sol2`, `lua`, and `sqlite3` in `external/` to avoid compile errors under C++23 strict mode. Use the bundled ones for a clean build. CMake automatically downloads and compiles Slint from source via `FetchContent` using Cargo, static-linking it for maximum runtime performance and lowest memory footprint. It also copies `aliases.csv`, `config.csv`, `ui/`, `assets/`, and install scripts next to the output binary automatically - a fresh build is immediately runnable from the build directory.
