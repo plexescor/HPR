@@ -17,6 +17,55 @@ void ExtensionManager::run()
 	}
 }
 
+bool ExtensionManager::loadSingleExtension(const std::filesystem::path &filePath, bool isDev)
+{
+	auto ext = std::make_shared<LoadedExtension>();
+	ext->path = filePath;
+	ext->isDevExtension = isDev;
+
+	// Pre-initialize Lua state so the script can execute and set config flags
+	bool allowNativeLibraries = AppState::configManager.getConfig<bool>("allow-native-libraries", false);
+	if (allowNativeLibraries)
+	{
+		ext->lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::table, sol::lib::math,
+								sol::lib::package);
+	}
+	else
+	{
+		ext->lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::table, sol::lib::math);
+	}
+	ext->lua["HPR"] = ext->lua.create_table();
+	ext->lua["HPR"]["overrides"] = ext->lua.create_table();
+
+	try
+	{
+		ext->lua.script_file(filePath.string());
+	}
+	catch (const std::exception &e)
+	{
+		std::cerr << "Failed to load extension: " << filePath << "\nError: " << e.what() << '\n';
+		Logger::log("Failed to load extension: " + filePath.string() + "\nError: " + e.what());
+		return false;
+	}
+
+	sol::optional<bool> useLegacyAPISuffix = ext->lua["HPR"]["useLegacyAPISuffix"];
+	if (useLegacyAPISuffix.has_value())
+	{
+		ext->useLegacyAPISuffix = useLegacyAPISuffix.value();
+	}
+
+	sol::optional<bool> useHPRTablePrefix = ext->lua["HPR"]["useHPRTablePrefix"];
+	if (useHPRTablePrefix.has_value())
+	{
+		ext->useHPRTablePrefix = useHPRTablePrefix.value();
+	}
+
+	registerFunctions(*ext);
+
+	extensions.push_back(std::move(ext));
+	return true;
+}
+
 void ExtensionManager::loadExtensions()
 {
 	updateExtensionPath();
@@ -28,49 +77,11 @@ void ExtensionManager::loadExtensions()
 		{
 			if (entry.is_regular_file() && entry.path().extension() == ".lua")
 			{
-				auto ext = std::make_shared<LoadedExtension>();
-				ext->path = entry.path();
-
-				// Pre-initialize Lua state so the script can execute and set config flags
-				bool allowNativeLibraries = AppState::configManager.getConfig<bool>("allow-native-libraries", false);
-				if (allowNativeLibraries)
+				if (entry.path().filename() == "HPR_API.lua")
 				{
-					ext->lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::table, sol::lib::math,
-											sol::lib::package);
-				}
-				else
-				{
-					ext->lua.open_libraries(sol::lib::base, sol::lib::string, sol::lib::table, sol::lib::math);
-				}
-				ext->lua["HPR"] = ext->lua.create_table();
-				ext->lua["HPR"]["overrides"] = ext->lua.create_table();
-
-				try
-				{
-					ext->lua.script_file(entry.path().string());
-				}
-				catch (const std::exception &e)
-				{
-					std::cerr << "Failed to load extension: " << entry.path() << "\nError: " << e.what() << '\n';
-					Logger::log("Failed to load extension: " + entry.path().string() + "\nError: " + e.what());
 					continue;
 				}
-
-				sol::optional<bool> useLegacyAPISuffix = ext->lua["HPR"]["useLegacyAPISuffix"];
-				if (useLegacyAPISuffix.has_value())
-				{
-					ext->useLegacyAPISuffix = useLegacyAPISuffix.value();
-				}
-
-				sol::optional<bool> useHPRTablePrefix = ext->lua["HPR"]["useHPRTablePrefix"];
-				if (useHPRTablePrefix.has_value())
-				{
-					ext->useHPRTablePrefix = useHPRTablePrefix.value();
-				}
-
-				registerFunctions(*ext);
-
-				extensions.push_back(std::move(ext));
+				loadSingleExtension(entry.path(), false);
 			}
 			else if (entry.is_regular_file())
 			{

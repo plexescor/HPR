@@ -43,6 +43,16 @@ LoadedExtension::~LoadedExtension()
 
 ExtensionManager::ExtensionManager() { loadExtensions(); }
 
+ExtensionManager::ExtensionManager(const std::filesystem::path &devFile, bool onlyDevExtension)
+{
+	updateExtensionPath();
+	if (!onlyDevExtension)
+	{
+		loadExtensions();
+	}
+	loadSingleExtension(devFile, true);
+}
+
 ExtensionManager::~ExtensionManager()
 {
 	if (currentWindowManager)

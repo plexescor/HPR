@@ -148,6 +148,19 @@ void ExtensionManager::registerFunctions(LoadedExtension &ext)
 
 	auto getExtensionRelativeDir = [this, &ext]() -> std::string
 	{
+		if (ext.isDevExtension)
+		{
+			std::string dir = ext.path.parent_path().string();
+			if (!dir.empty() && dir.back() != '/' && dir.back() != '\\')
+			{
+#ifdef _WIN32
+				dir += "\\";
+#else
+				dir += "/";
+#endif
+			}
+			return dir;
+		}
 		std::filesystem::path canonicalBase = std::filesystem::weakly_canonical(this->extensionPath);
 		std::filesystem::path canonicalExt = std::filesystem::weakly_canonical(ext.path);
 
@@ -825,7 +838,8 @@ void ExtensionManager::registerFunctions(LoadedExtension &ext)
 	{
 		sol::variadic_results vr;
 		std::string err;
-		std::filesystem::path securedPath = resolveAndSecurePath(userPath, this->extensionPath, err);
+		const std::filesystem::path &csvBase = ext.isDevExtension ? ext.path.parent_path() : this->extensionPath;
+		std::filesystem::path securedPath = resolveAndSecurePath(userPath, csvBase, err);
 		if (securedPath.empty())
 		{
 			std::cerr << "[HPR Extension CSV Error] " << err << " (path: " << userPath << ")" << std::endl;
@@ -937,7 +951,8 @@ void ExtensionManager::registerFunctions(LoadedExtension &ext)
 	                                                          sol::variadic_args extraValues) -> bool
 	{
 		std::string err;
-		std::filesystem::path securedPath = resolveAndSecurePath(userPath, this->extensionPath, err);
+		const std::filesystem::path &csvBase = ext.isDevExtension ? ext.path.parent_path() : this->extensionPath;
+		std::filesystem::path securedPath = resolveAndSecurePath(userPath, csvBase, err);
 		if (securedPath.empty())
 		{
 			std::cerr << "[HPR Extension CSV Error] " << err << " (path: " << userPath << ")" << std::endl;
@@ -1069,7 +1084,8 @@ void ExtensionManager::registerFunctions(LoadedExtension &ext)
 	registerFunction("deleteCsv" + suffix, [this, &ext](std::string userPath) -> bool
 	{
 		std::string err;
-		std::filesystem::path securedPath = resolveAndSecurePath(userPath, this->extensionPath, err);
+		const std::filesystem::path &csvBase = ext.isDevExtension ? ext.path.parent_path() : this->extensionPath;
+		std::filesystem::path securedPath = resolveAndSecurePath(userPath, csvBase, err);
 		if (securedPath.empty())
 		{
 			std::cerr << "[HPR Extension CSV Error] " << err << " (path: " << userPath << ")" << std::endl;

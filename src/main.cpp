@@ -27,6 +27,7 @@
 #include "configManager.hpp"
 #include "currentWindowManager.hpp"
 #include "databaseManager.hpp"
+#include "extensionApiStub.hpp"
 #include "extensionManager.hpp"
 #include "limitsManager.hpp"
 #include "linuxUtilities.hpp"
@@ -37,7 +38,12 @@
 
 #include "windowUtilities.hpp"
 #include <condition_variable>
+#include <cstdio>
+#include <filesystem>
+#include <memory>
 #include <mutex>
+#include <print>
+#include <string_view>
 
 #ifdef __linux__
 #include <dbus/dbus.h>
@@ -47,9 +53,61 @@
 #include <windows.h>
 int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd)
 #else
-int main()
+int main(int argc, char *argv[])
 #endif
 {
+#ifndef _WIN32
+	std::filesystem::path devExtensionFile;
+	bool devOnlyMode = false;
+
+	if (argc >= 2 && std::string_view(argv[1]) == "new")
+	{
+		if (argc < 3)
+		{
+			std::println(stderr, "Usage: hpr new <extension-name>");
+			return 1;
+		}
+		return ExtensionApiStub::createExtensionScaffold(argv[2]);
+	}
+
+	if (argc >= 2 && std::string_view(argv[1]) == "run")
+	{
+		for (int i = 2; i < argc; ++i)
+		{
+			std::string_view arg(argv[i]);
+			if (arg == "--only")
+			{
+				devOnlyMode = true;
+			}
+			else if (devExtensionFile.empty())
+			{
+				devExtensionFile = arg;
+			}
+			else
+			{
+				std::println(stderr, "Usage: hpr run <lua-file> [--only]");
+				return 1;
+			}
+		}
+
+		if (devExtensionFile.empty())
+		{
+			std::println(stderr, "Usage: hpr run <lua-file> [--only]");
+			return 1;
+		}
+
+		if (!std::filesystem::exists(devExtensionFile) || !std::filesystem::is_regular_file(devExtensionFile))
+		{
+			std::println(stderr, "Error: Extension file not found: '{}'", devExtensionFile.string());
+			return 1;
+		}
+
+		devExtensionFile = std::filesystem::weakly_canonical(devExtensionFile);
+		std::println("Running HPR with dev extension '{}' ({})", devExtensionFile.string(),
+					 devOnlyMode ? "only this extension" : "along with installed extensions");
+	}
+#endif
+
 	std::string renderingBackend =
     	AppState::configManager.getConfig<std::string>("rendering-backend", "skia-software");
 
@@ -74,6 +132,13 @@ int main()
 	#ifdef NDEBUG
 		if (!SingleInstance::getInstance().checkAndNotify())
 		{
+#ifndef _WIN32
+			if (!devExtensionFile.empty())
+			{
+				std::println(stderr, "HPR is already running. Close it first before using 'hpr run'.");
+				return 1;
+			}
+#endif
 			return 0;
 		}
 	#endif
@@ -81,7 +146,14 @@ int main()
 	bool isAutostart = AutostartManager::isEnabled();
 	AppState::configManager.setConfig("autostart", isAutostart);
 
-	ExtensionManager ext;
+#ifndef _WIN32
+	std::unique_ptr<ExtensionManager> extPtr =
+		!devExtensionFile.empty() ? std::make_unique<ExtensionManager>(devExtensionFile, devOnlyMode)
+								  : std::make_unique<ExtensionManager>();
+#else
+	std::unique_ptr<ExtensionManager> extPtr = std::make_unique<ExtensionManager>();
+#endif
+	ExtensionManager &ext = *extPtr;
 	AppState::extManager = &ext;
 
 	DatabaseManager dbm;

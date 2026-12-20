@@ -87,6 +87,7 @@ struct LoadedExtension
 	bool hasVersionSupport = false;
 	bool isCompatible = true;
 	std::string warningMessage;
+	bool isDevExtension = false;
 
 	LoadedExtension() = default;
 	~LoadedExtension();
@@ -98,9 +99,11 @@ class ExtensionManager
 {
   public:
 	ExtensionManager();
+	ExtensionManager(const std::filesystem::path &devFile, bool onlyDevExtension);
 	~ExtensionManager();
 	void run();
 	void loadExtensions();
+	bool loadSingleExtension(const std::filesystem::path &filePath, bool isDev = false);
 
 	void reloadExtension(std::string authorName, std::string extensionName);
 	void checkCompatibility(LoadedExtension &ext);
