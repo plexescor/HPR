@@ -589,12 +589,19 @@ install_binaries() {
     fi
 
     if [ "$install_dir" = "/opt/hpr" ]; then
+        local bin_dir="/usr/local/bin"
         local bin_sudo=""
-        if needs_sudo "$SYSTEM_BIN_LINK"; then
+        if needs_sudo "$bin_dir"; then
             bin_sudo="sudo"
         fi
-        $bin_sudo ln -sf "$install_path" "$SYSTEM_BIN_LINK"
-        echo "   Created symlink: $SYSTEM_BIN_LINK -> $install_path"
+        $bin_sudo ln -sf "$install_path" "$bin_dir/hpr"
+        $bin_sudo ln -sf "$install_path" "$bin_dir/HPR"
+        echo "   Created symlinks: $bin_dir/hpr, $bin_dir/HPR -> $install_path"
+        if [ -f "$install_dir/HPRUpdater" ]; then
+            $bin_sudo ln -sf "$install_dir/HPRUpdater" "$bin_dir/hpr-updater"
+            $bin_sudo ln -sf "$install_dir/HPRUpdater" "$bin_dir/HPRUpdater"
+            echo "   Created symlinks: $bin_dir/hpr-updater, $bin_dir/HPRUpdater -> $install_dir/HPRUpdater"
+        fi
     fi
     echo ""
 }
@@ -860,14 +867,22 @@ remove_hpr() {
         fi
     fi
 
-    if [ -L "$SYSTEM_BIN_LINK" ] && [ "$(readlink "$SYSTEM_BIN_LINK")" = "$INSTALL_PATH" ]; then
-        local bin_sudo=""
-        if needs_sudo "$SYSTEM_BIN_LINK"; then
-            bin_sudo="sudo"
+    local link_name
+    for link_name in "hpr" "HPR" "hpr-updater" "HPRUpdater"; do
+        local link_path="/usr/local/bin/$link_name"
+        if [ -L "$link_path" ]; then
+            local link_target
+            link_target=$(readlink "$link_path")
+            if [ "$link_target" = "$INSTALL_PATH" ] || [ "$link_target" = "$INSTALL_DIR/HPRUpdater" ]; then
+                local bin_sudo=""
+                if needs_sudo "$link_path"; then
+                    bin_sudo="sudo"
+                fi
+                $bin_sudo rm -f "$link_path"
+                echo "   Removed symlink: $link_path"
+            fi
         fi
-        $bin_sudo rm -f "$SYSTEM_BIN_LINK"
-        echo "   Removed symlink: $SYSTEM_BIN_LINK"
-    fi
+    done
     
     # Remove desktop launcher files and update caches
     remove_desktop_launcher
