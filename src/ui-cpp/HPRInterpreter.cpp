@@ -9,6 +9,7 @@
 #include "extensionManager.hpp"
 #include "logger.hpp"
 #include "patternAnalyzer.hpp"
+#include "shutdownGuard.hpp"
 #include "timeUtils.hpp"
 #include "uiEventBridge.hpp"
 #include "uiRegistry.hpp"
@@ -38,21 +39,6 @@
 
 // Global weak handle required for the POSIX signal handler signature to interact with Slint
 static slint::ComponentWeakHandle<slint::interpreter::ComponentInstance> globalUiWeakHandle;
-
-// Handles terminal graceful exit signals (SIGTERM / SIGINT)
-void posixSignalHandler(int signum)
-{
-	if (signum == SIGTERM || signum == SIGINT)
-	{
-		// Safely inject the quit event into the Slint interpreter loop from the OS signal thread
-		slint::invoke_from_event_loop(
-			[]()
-			{
-				std::println("Signal received. Terminating Slint interpreter loop gracefully...");
-				slint::quit_event_loop();
-			});
-	}
-}
 #endif
 
 
@@ -319,18 +305,7 @@ void HPRInterpreter::show()
 void HPRInterpreter::quit()
 {
 	saveWindowGeometry();
-	// Kill the app after it doesnt shutdown within 1.5 seconds
-	// TODO: increase this if the database isnt merged cleanly > 8% of the time
-	std::thread([this]()
-	{
-		std::this_thread::sleep_for(std::chrono::milliseconds(1500));
-		Logger::log("HPR failed to shutdown gracefully, forcing termination");
-		#ifdef _WIN32
-			TerminateProcess(GetCurrentProcess(), 0); 
-		#else
-			_exit(0); 
-		#endif
-	}).detach();
+	ShutdownGuard::armWatchdog(1500);
 	slint::invoke_from_event_loop([]() { slint::quit_event_loop(); });
 }
 
@@ -675,15 +650,19 @@ void HPRInterpreter::run()
 #endif
 
 #ifndef _WIN32
-	// Register the Linux signal callbacks immediately prior to execution block launch
+	// Register async-signal-safe POSIX signal handlers
 	globalUiWeakHandle = slint::ComponentWeakHandle<slint::interpreter::ComponentInstance>(inst);
-	struct sigaction action;
-	action.sa_handler = posixSignalHandler;
-	sigemptyset(&action.sa_mask);
-	action.sa_flags = 0;
+	ShutdownGuard::installSignalHandlers();
 
-	sigaction(SIGTERM, &action, NULL); // Process standard close signal from terminal/Hyprland
-	sigaction(SIGINT, &action, NULL);  // Process keyboard abort (Ctrl+C)
+	slint::Timer shutdownPollTimer(std::chrono::milliseconds(100), []()
+	{
+		if (ShutdownGuard::g_shutdownRequested)
+		{
+			std::println("Signal received. Terminating Slint interpreter loop gracefully...");
+			ShutdownGuard::armWatchdog(1500);
+			slint::quit_event_loop();
+		}
+	});
 #endif
 
 	tracker = std::thread(&HPRInterpreter::trackingLoop, this);

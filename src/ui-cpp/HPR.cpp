@@ -8,6 +8,7 @@
 #include "currentWindowManager.hpp"
 #include "patternAnalyzer.hpp"
 #include "extensionManager.hpp"
+#include "shutdownGuard.hpp"
 #include "timeUtils.hpp"
 #include "uiEventBridge.hpp"
 #include "windowUtilities.hpp"
@@ -38,21 +39,6 @@
 
 // Global weak handle required for the POSIX signal handler signature
 static slint::ComponentWeakHandle<MainWindow> globalUiWeakHandle;
-
-// Handles terminal graceful exit signals (SIGTERM / SIGINT)
-void posixSignalHandler_ShutUpCompiler(int signum)
-{
-	if (signum == SIGTERM || signum == SIGINT)
-	{
-		// Safely inject the quit event into the Slint event loop from the signal thread
-		slint::invoke_from_event_loop(
-			[]()
-			{
-				std::println("Signal received. Terminating Slint event loop gracefully...");
-				slint::quit_event_loop();
-			});
-	}
-}
 #endif
 
 HPR::HPR(ExtensionManager *extMgr) : ui(MainWindow::create()), modelManager(ui)
@@ -198,18 +184,7 @@ void HPR::show()
 void HPR::quit()
 {
 	saveWindowGeometry();
-	// Kill the app after it doesnt shutdown within 1.5 seconds
-	// TODO: increase this if the database isnt merged cleanly > 8% of the time
-	std::thread([this]()
-	{
-		std::this_thread::sleep_for(std::chrono::milliseconds(1500));
-		Logger::log("HPR failed to shutdown gracefully, forcing termination");
-		#ifdef _WIN32
-			TerminateProcess(GetCurrentProcess(), 0); 
-		#else
-			_exit(0); 
-		#endif
-	}).detach();
+	ShutdownGuard::armWatchdog(1500);
 	slint::invoke_from_event_loop([]() { slint::quit_event_loop(); });
 }
 
@@ -519,15 +494,19 @@ void HPR::run()
 #endif
 
 #ifndef _WIN32
-	// Initialize and register POSIX signals for clean background termination
+	// Initialize and register async-signal-safe POSIX signal handlers
 	globalUiWeakHandle = slint::ComponentWeakHandle<MainWindow>(ui);
-	struct sigaction action;
-	action.sa_handler = posixSignalHandler_ShutUpCompiler;
-	sigemptyset(&action.sa_mask);
-	action.sa_flags = 0;
+	ShutdownGuard::installSignalHandlers();
 
-	sigaction(SIGTERM, &action, NULL); // Catch kill -15
-	sigaction(SIGINT, &action, NULL);  // Catch Ctrl+C
+	slint::Timer shutdownPollTimer(std::chrono::milliseconds(100), []()
+	{
+		if (ShutdownGuard::g_shutdownRequested)
+		{
+			std::println("Signal received. Terminating Slint event loop gracefully...");
+			ShutdownGuard::armWatchdog(1500);
+			slint::quit_event_loop();
+		}
+	});
 #endif
 
 	tracker = std::thread(&HPR::trackingLoop, this);

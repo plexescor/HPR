@@ -31,6 +31,7 @@
 #include "extensionManager.hpp"
 #include "limitsManager.hpp"
 #include "linuxUtilities.hpp"
+#include "shutdownGuard.hpp"
 #include "singleInstance.hpp"
 #include "telemetryManager.hpp"
 #include "timelineManager.hpp"
@@ -145,6 +146,9 @@ int main(int argc, char *argv[])
 
 	bool isAutostart = AutostartManager::isEnabled();
 	AppState::configManager.setConfig("autostart", isAutostart);
+
+	// Destroyed last after all managers finish teardown so the watchdog stays armed during joins.
+	ShutdownGuard::CompletionScope shutdownCompletionScope;
 
 #ifndef _WIN32
 	std::unique_ptr<ExtensionManager> extPtr =
