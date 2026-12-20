@@ -12,6 +12,7 @@ NC='\033[0m' # No Color
 # Metadata paths
 METADATA_FILE="/etc/HPR/install_metadata.txt"
 FALLBACK_METADATA_FILE="$HOME/.local/share/HPR_Installer/install_metadata.txt"
+SYSTEM_BIN_LINK="/usr/local/bin/hpr"
 
 # Temporary directories
 TEMP_DIR=""
@@ -28,7 +29,7 @@ trap cleanup_temp EXIT
 
 check_dependencies() {
     echo ">> Checking system dependencies..."
-    local DEPENDENCIES=(curl tar xz dbus-send git)
+    local DEPENDENCIES=(curl tar xz unzip dbus-send git)
     local MISSING_DEPS=()
     for cmd in "${DEPENDENCIES[@]}"; do
         if ! command -v "$cmd" >/dev/null 2>&1; then
@@ -57,7 +58,7 @@ fetch_latest_version() {
     
     if [ -z "$TAG_NAME" ]; then
         # Fallback to redirect location
-        TAG_NAME=$(curl -sL -o /dev/null -w %{url_effective} https://github.com/plexescor/HPR/releases/latest | grep -oP 'tag/\K[^/]+$' || true)
+        TAG_NAME=$(curl -sL -o /dev/null -w "%{url_effective}" https://github.com/plexescor/HPR/releases/latest | grep -oP 'tag/\K[^/]+$' || true)
     fi
     
     if [ -z "$TAG_NAME" ]; then
@@ -128,29 +129,29 @@ download_and_extract() {
     cleanup_temp
     TEMP_DIR=$(mktemp -d -t hpr-installer-XXXXXX)
     
-    local ASSET_NAME="HPRv${VERSION_NUM}-Linux.tar.xz"
-    local ASSET_URL="https://github.com/plexescor/HPR/releases/download/${TAG_NAME}/${ASSET_NAME}"
+    local ASSET_NAME_ZIP="HPRv${VERSION_NUM}-Linux.zip"
+    local ASSET_URL_ZIP="https://github.com/plexescor/HPR/releases/download/${TAG_NAME}/${ASSET_NAME_ZIP}"
+    local ASSET_NAME_TAR="HPRv${VERSION_NUM}-Linux.tar.xz"
+    local ASSET_URL_TAR="https://github.com/plexescor/HPR/releases/download/${TAG_NAME}/${ASSET_NAME_TAR}"
     local DOWNLOAD_SUCCESS=false
     local USE_ZIP=false
     
     echo ">> Downloading release archive from:" >&2
-    echo "   $ASSET_URL" >&2
-    if curl -fL --progress-bar -o "$TEMP_DIR/$ASSET_NAME" "$ASSET_URL"; then
+    echo "   $ASSET_URL_ZIP" >&2
+    if curl -fL --progress-bar -o "$TEMP_DIR/$ASSET_NAME_ZIP" "$ASSET_URL_ZIP"; then
         DOWNLOAD_SUCCESS=true
+        USE_ZIP=true
     else
-        echo ">> .tar.xz archive not found or download failed. Trying zip fallback..." >&2
-        local ASSET_NAME_ZIP="HPRv${VERSION_NUM}-Linux.zip"
-        local ASSET_URL_ZIP="https://github.com/plexescor/HPR/releases/download/${TAG_NAME}/${ASSET_NAME_ZIP}"
+        echo ">> .zip archive not found or download failed. Trying .tar.xz fallback..." >&2
         echo ">> Downloading release archive from:" >&2
-        echo "   $ASSET_URL_ZIP" >&2
-        if curl -fL --progress-bar -o "$TEMP_DIR/$ASSET_NAME_ZIP" "$ASSET_URL_ZIP"; then
+        echo "   $ASSET_URL_TAR" >&2
+        if curl -fL --progress-bar -o "$TEMP_DIR/$ASSET_NAME_TAR" "$ASSET_URL_TAR"; then
             DOWNLOAD_SUCCESS=true
-            USE_ZIP=true
         fi
     fi
     
     if [ "$DOWNLOAD_SUCCESS" = false ]; then
-        echo -e "${RED}Error: Failed to download the release archive (.tar.xz or .zip).${NC}" >&2
+        echo -e "${RED}Error: Failed to download the release archive (.zip or .tar.xz).${NC}" >&2
         echo "   Possible causes:" >&2
         echo "     - The version tag '$TAG_NAME' does not exist. Check https://github.com/plexescor/HPR/releases for valid tags." >&2
         echo "     - A network error or firewall is blocking the download." >&2
@@ -159,14 +160,9 @@ download_and_extract() {
     
     echo ">> Extracting release archive..." >&2
     if [ "$USE_ZIP" = true ]; then
-        if ! command -v unzip >/dev/null 2>&1; then
-            echo -e "${RED}Error: 'unzip' is required to extract the zip fallback but is not installed.${NC}" >&2
-            echo "   Please install 'unzip' using your package manager and try again." >&2
-            exit 1
-        fi
         unzip -q "$TEMP_DIR/$ASSET_NAME_ZIP" -d "$TEMP_DIR"
     else
-        tar -xf "$TEMP_DIR/$ASSET_NAME" -C "$TEMP_DIR"
+        tar -xf "$TEMP_DIR/$ASSET_NAME_TAR" -C "$TEMP_DIR"
     fi
     echo "   Extraction complete." >&2
     
@@ -185,31 +181,30 @@ download_and_extract() {
     fi
 }
 
+trim_trailing_slashes() {
+    local path="$1"
+    while [[ "$path" == */ && "$path" != "/" ]]; do
+        path="${path%/}"
+    done
+    printf '%s\n' "$path"
+}
+
 needs_sudo() {
     local target="$1"
+    local check_parent="${2:-false}"
     while [ ! -e "$target" ] && [ "$target" != "/" ]; do
         target=$(dirname "$target")
     done
-    if [ -d "$target" ]; then
+    if [ -d "$target" ] && [ "$check_parent" != "true" ]; then
         [ ! -w "$target" ]
     else
         [ ! -w "$target" ] || [ ! -w "$(dirname "$target")" ]
     fi
 }
 
-needs_sudo_for_removal() {
-    local target="$1"
-    while [ ! -e "$target" ] && [ "$target" != "/" ]; do
-        target=$(dirname "$target")
-    done
-    [ ! -w "$target" ] || [ ! -w "$(dirname "$target")" ]
-}
-
 is_protected_dir() {
-    local dir="$1"
-    while [[ "$dir" == */ && "$dir" != "/" ]]; do
-        dir="${dir%/}"
-    done
+    local dir
+    dir=$(trim_trailing_slashes "$1")
     case "$dir" in
         "/"|"/bin"|"/usr"|"/usr/bin"|"/usr/local"|"/usr/local/bin"|"/sbin"|"/usr/sbin"|"/etc"|"/opt"|"/var"|"/home")
             return 0
@@ -226,7 +221,7 @@ is_protected_dir() {
 has_non_hpr_files() {
     local dir="$1"
     [ -d "$dir" ] || return 1
-    find "$dir" -mindepth 1 -maxdepth 1 ! -name "HPR" ! -name "hpr" ! -name "HPRUpdater" ! -name "libslint_cpp.so*" 2>/dev/null | grep -q .
+    find "$dir" -mindepth 1 -maxdepth 1 ! -name "HPR" ! -name "hpr" ! -name "HPRUpdater" ! -name "hpr-updater" ! -name "libslint_cpp.so*" 2>/dev/null | grep -q .
 }
 
 write_metadata_file() {
@@ -235,8 +230,9 @@ write_metadata_file() {
     
     # Write to primary system metadata if installing to a system path requiring sudo
     if needs_sudo "$target_path"; then
-        if sudo mkdir -p "$(dirname "$METADATA_FILE")" >/dev/null 2>&1; then
-            if echo "$target_path" | sudo tee "$METADATA_FILE" >/dev/null; then
+        if sudo install -d -m 755 "$(dirname "$METADATA_FILE")" >/dev/null 2>&1; then
+            if printf '%s\n' "$target_path" | sudo tee "$METADATA_FILE" >/dev/null; then
+                sudo chmod 644 "$METADATA_FILE"
                 echo "   Saved path to primary location: $METADATA_FILE"
                 return 0
             fi
@@ -274,42 +270,30 @@ remove_metadata_files() {
     fi
 }
 
-check_if_already_installed() {
-    local PATH_FOUND=""
-    if [ -f "$METADATA_FILE" ]; then
-        PATH_FOUND=$(cat "$METADATA_FILE" 2>/dev/null || true)
-        if [ -n "$PATH_FOUND" ] && [ -f "$PATH_FOUND" ]; then
-            return 0
+find_metadata_path() {
+    local path_found=""
+    local meta_file
+    for meta_file in "$METADATA_FILE" "$FALLBACK_METADATA_FILE"; do
+        if [ -f "$meta_file" ]; then
+            path_found=$(cat "$meta_file" 2>/dev/null || true)
+            if [ -n "$path_found" ] && [ -f "$path_found" ]; then
+                printf '%s\n' "$path_found"
+                return 0
+            fi
         fi
-    fi
-    if [ -f "$FALLBACK_METADATA_FILE" ]; then
-        PATH_FOUND=$(cat "$FALLBACK_METADATA_FILE" 2>/dev/null || true)
-        if [ -n "$PATH_FOUND" ] && [ -f "$PATH_FOUND" ]; then
-            return 0
-        fi
-    fi
+    done
     return 1
+}
+
+check_if_already_installed() {
+    find_metadata_path >/dev/null
 }
 
 get_hpr_path() {
     local PATH_FOUND=""
-    
-    # 1. Check primary metadata file
-    if [ -f "$METADATA_FILE" ]; then
-        PATH_FOUND=$(cat "$METADATA_FILE" 2>/dev/null || true)
-        if [ -n "$PATH_FOUND" ] && [ -f "$PATH_FOUND" ]; then
-            echo "$PATH_FOUND"
-            return 0
-        fi
-    fi
-    
-    # 2. Check fallback metadata file if primary not found or invalid
-    if [ -f "$FALLBACK_METADATA_FILE" ]; then
-        PATH_FOUND=$(cat "$FALLBACK_METADATA_FILE" 2>/dev/null || true)
-        if [ -n "$PATH_FOUND" ] && [ -f "$PATH_FOUND" ]; then
-            echo "$PATH_FOUND"
-            return 0
-        fi
+    if PATH_FOUND=$(find_metadata_path); then
+        echo "$PATH_FOUND"
+        return 0
     fi
 
     
@@ -338,10 +322,7 @@ get_hpr_path() {
         fi
         
         # Clean path: strip trailing slashes to clean it up
-        cleaned_path="$input_path"
-        while [[ "$cleaned_path" == */ && "$cleaned_path" != "/" ]]; do
-            cleaned_path="${cleaned_path%/}"
-        done
+        cleaned_path=$(trim_trailing_slashes "$input_path")
         
         # Double confirm
         read -p ">> Are you sure HPR is located at '$cleaned_path'? (y/N): " confirm_loc < /dev/tty
@@ -353,6 +334,14 @@ get_hpr_path() {
             echo "" >&2
         fi
     done
+}
+
+resolve_assets_src() {
+    if [ -d "$SRC_DIR/assets" ]; then
+        printf '%s\n' "$SRC_DIR/assets"
+    elif [ -d "$SRC_DIR/shippedWithBinary/assets" ]; then
+        printf '%s\n' "$SRC_DIR/shippedWithBinary/assets"
+    fi
 }
 
 setup_configs() {
@@ -393,12 +382,8 @@ setup_configs() {
         UI_SRC="$SRC_DIR/shippedWithBinary/ui"
     fi
     
-    local ASSETS_SRC=""
-    if [ -d "$SRC_DIR/assets" ]; then
-        ASSETS_SRC="$SRC_DIR/assets"
-    elif [ -d "$SRC_DIR/shippedWithBinary/assets" ]; then
-        ASSETS_SRC="$SRC_DIR/shippedWithBinary/assets"
-    fi
+    local ASSETS_SRC
+    ASSETS_SRC=$(resolve_assets_src)
     
     # Always update reference
     if [ -n "$UI_SRC" ]; then
@@ -496,12 +481,8 @@ setup_desktop_launcher() {
     local binary_path="$1"
     echo ">> Setting up desktop launcher and icons..."
     
-    local ASSETS_SRC=""
-    if [ -d "$SRC_DIR/assets" ]; then
-        ASSETS_SRC="$SRC_DIR/assets"
-    elif [ -d "$SRC_DIR/shippedWithBinary/assets" ]; then
-        ASSETS_SRC="$SRC_DIR/shippedWithBinary/assets"
-    fi
+    local ASSETS_SRC
+    ASSETS_SRC=$(resolve_assets_src)
 
     local ICON_DIR="$HOME/.local/share/icons/hicolor/256x256/apps"
     mkdir -p "$ICON_DIR"
@@ -562,6 +543,97 @@ refresh_desktop_caches() {
     echo "   Caches refreshed."
 }
 
+install_so_files() {
+    local src_dir="$1"
+    local install_dir="$2"
+    local sudo_cmd="$3"
+
+    echo ">> Installing dynamic libraries to $install_dir..."
+    while IFS= read -r -d '' so_file; do
+        local target_so="$install_dir/$(basename "$so_file")"
+        if [ -e "$target_so" ] || [ -L "$target_so" ]; then
+            $sudo_cmd rm -f "$target_so"
+        fi
+        if [ -L "$so_file" ]; then
+            $sudo_cmd cp -P "$so_file" "$target_so"
+        else
+            $sudo_cmd install -m 755 "$so_file" "$target_so"
+        fi
+        echo "   Installed $(basename "$so_file") to $install_dir"
+    done < <(find "$src_dir" -name "*.so*" -print0)
+}
+
+install_binaries() {
+    local src_dir="$1"
+    local install_path="$2"
+    local sudo_cmd="$3"
+    local install_dir
+    install_dir=$(dirname "$install_path")
+
+    echo ">> Installing HPR binary to $install_path..."
+    if [ -f "$install_path" ]; then
+        $sudo_cmd rm -f "$install_path"
+    fi
+    $sudo_cmd install -m 755 "$src_dir/HPR" "$install_path"
+    if [ "$(basename "$install_path")" != "hpr" ]; then
+        $sudo_cmd ln -sf "$install_path" "$install_dir/hpr"
+    fi
+    echo "   Binary installed successfully."
+
+    install_so_files "$src_dir" "$install_dir" "$sudo_cmd"
+
+    if [ -f "$src_dir/HPRUpdater" ]; then
+        $sudo_cmd install -m 755 "$src_dir/HPRUpdater" "$install_dir/HPRUpdater"
+        $sudo_cmd ln -sf "$install_dir/HPRUpdater" "$install_dir/hpr-updater"
+        echo "   HPRUpdater installed to $install_dir (with hpr-updater symlink)"
+    fi
+
+    if [ "$install_dir" = "/opt/hpr" ]; then
+        local bin_sudo=""
+        if needs_sudo "$SYSTEM_BIN_LINK"; then
+            bin_sudo="sudo"
+        fi
+        $bin_sudo ln -sf "$install_path" "$SYSTEM_BIN_LINK"
+        echo "   Created symlink: $SYSTEM_BIN_LINK -> $install_path"
+    fi
+    echo ""
+}
+
+verify_install() {
+    local install_path="$1"
+    local install_dir
+    install_dir=$(dirname "$install_path")
+    local has_error=false
+
+    echo ">> Verifying installed binary and runtime libraries..."
+    for so_file in "$install_dir"/libslint_cpp.so*; do
+        if [ -e "$so_file" ] && [ ! -r "$so_file" ]; then
+            echo -e "${RED}   Error: Runtime library is not readable: $so_file${NC}" >&2
+            has_error=true
+        fi
+    done
+
+    if command -v ldd >/dev/null 2>&1; then
+        local ldd_output
+        ldd_output=$(ldd "$install_path" 2>&1 || true)
+        local ldd_issues
+        ldd_issues=$(printf '%s\n' "$ldd_output" | grep -E 'not found|version .* not found|Permission denied' || true)
+        if [ -n "$ldd_issues" ]; then
+            echo -e "${RED}   Error: Missing or incompatible shared libraries detected for $install_path:${NC}" >&2
+            printf '%s\n' "$ldd_issues" | sed 's/^/     /' >&2
+            has_error=true
+        fi
+    else
+        echo -e "${YELLOW}   Warning: 'ldd' not found; skipping shared library verification.${NC}" >&2
+    fi
+
+    if [ "$has_error" = true ]; then
+        return 1
+    fi
+    echo "   Verification passed."
+    return 0
+}
+
 install_hpr() {
     if check_if_already_installed; then
         echo -e "${YELLOW}HPR is already installed on this system.${NC}"
@@ -584,7 +656,11 @@ install_hpr() {
     
     # 4. System-Wide Binary Installation
     local INSTALL_PATH=""
-    if [ -f "/usr/local/bin/HPR" ]; then
+    if [ -f "/opt/hpr/HPR" ]; then
+        INSTALL_PATH="/opt/hpr/HPR"
+    elif [ -f "/opt/hpr/hpr" ]; then
+        INSTALL_PATH="/opt/hpr/hpr"
+    elif [ -f "/usr/local/bin/HPR" ]; then
         INSTALL_PATH="/usr/local/bin/HPR"
     elif [ -f "/usr/local/bin/hpr" ]; then
         INSTALL_PATH="/usr/local/bin/hpr"
@@ -593,12 +669,12 @@ install_hpr() {
     elif [ -f "/usr/bin/hpr" ]; then
         INSTALL_PATH="/usr/bin/hpr"
     else
-        INSTALL_PATH="/usr/local/bin/HPR"
+        INSTALL_PATH="/opt/hpr/HPR"
     fi
     
     echo ">> Choose install location."
     echo "   The HPR binary will be installed here. sudo access is required to write to system paths."
-    echo "   Default: $INSTALL_PATH"
+    echo "   Default: $INSTALL_PATH (with symlink at $SYSTEM_BIN_LINK)"
     echo "   Or enter a custom absolute path (e.g. /home/username/apps/HPR). Press Enter to use the default."
     while true; do
         read -p "   Install path: " input_path < /dev/tty
@@ -612,10 +688,8 @@ install_hpr() {
         fi
         
         # Process custom path: strip trailing slashes to clean it up
-        local cleaned_path="$input_path"
-        while [[ "$cleaned_path" == */ && "$cleaned_path" != "/" ]]; do
-            cleaned_path="${cleaned_path%/}"
-        done
+        local cleaned_path
+        cleaned_path=$(trim_trailing_slashes "$input_path")
         
         local parent_dir
         parent_dir=$(dirname "$cleaned_path")
@@ -655,30 +729,7 @@ install_hpr() {
         $SUDO mkdir -p "$INSTALL_DIR"
     fi
     
-    echo ">> Installing HPR binary to $INSTALL_PATH..."
-    if [ -f "$INSTALL_PATH" ]; then
-        $SUDO rm -f "$INSTALL_PATH"
-    fi
-    $SUDO install -m 755 "$SRC_DIR/HPR" "$INSTALL_PATH"
-    echo "   Binary installed successfully."
-    
-    # Install any dynamic libraries (*.so)
-    echo ">> Installing dynamic libraries to $INSTALL_DIR..."
-    find "$SRC_DIR" -name "*.so*" | while read -r so_file; do
-        if [ -e "$so_file" ] || [ -L "$so_file" ]; then
-            local target_so="$INSTALL_DIR/$(basename "$so_file")"
-            if [ -e "$target_so" ] || [ -L "$target_so" ]; then
-                $SUDO rm -f "$target_so"
-            fi
-            $SUDO cp -d "$so_file" "$target_so"
-            echo "   Copied $(basename "$so_file") to $INSTALL_DIR"
-        fi
-    done
-    if [ -f "$SRC_DIR/HPRUpdater" ]; then
-        $SUDO install -m 755 "$SRC_DIR/HPRUpdater" "$INSTALL_DIR/HPRUpdater"
-        echo "   HPRUpdater installed to $INSTALL_DIR"
-    fi
-    echo ""
+    install_binaries "$SRC_DIR" "$INSTALL_PATH" "$SUDO"
     
     # Save path metadata
     write_metadata_file "$INSTALL_PATH"
@@ -693,12 +744,20 @@ install_hpr() {
     setup_desktop_launcher "$INSTALL_PATH"
     
     cleanup_temp
-    echo -e "${BOLD}=================================================${NC}"
-    echo -e "${BOLD}HPR Installation Complete!${NC}"
-    echo "   HPR has been installed to: $INSTALL_PATH"
-    echo "   You can run it from a terminal: HPR"
-    echo "   Or find it in your application launcher."
-    echo -e "${BOLD}=================================================${NC}"
+    if verify_install "$INSTALL_PATH"; then
+        echo -e "${BOLD}=================================================${NC}"
+        echo -e "${BOLD}HPR Installation Complete!${NC}"
+        echo "   HPR has been installed to: $INSTALL_PATH"
+        echo "   You can run it from a terminal: hpr (or HPR)"
+        echo "   Or find it in your application launcher."
+        echo -e "${BOLD}=================================================${NC}"
+    else
+        echo -e "${BOLD}${RED}=================================================${NC}"
+        echo -e "${BOLD}${RED}HPR Installation Finished With Errors${NC}"
+        echo "   HPR was copied to: $INSTALL_PATH"
+        echo "   However, verification failed — see errors above."
+        echo -e "${BOLD}${RED}=================================================${NC}"
+    fi
     echo ""
 }
 
@@ -732,24 +791,7 @@ update_hpr() {
     $SUDO rm -f "$INSTALL_PATH"
     $SUDO rm -f "$INSTALL_DIR"/libslint_cpp.so*
     
-    echo ">> Installing HPR binary to $INSTALL_PATH..."
-    $SUDO install -m 755 "$SRC_DIR/HPR" "$INSTALL_PATH"
-    
-    echo ">> Installing dynamic libraries to $INSTALL_DIR..."
-    find "$SRC_DIR" -name "*.so*" | while read -r so_file; do
-        if [ -e "$so_file" ] || [ -L "$so_file" ]; then
-            local target_so="$INSTALL_DIR/$(basename "$so_file")"
-            if [ -e "$target_so" ] || [ -L "$target_so" ]; then
-                $SUDO rm -f "$target_so"
-            fi
-            $SUDO cp -d "$so_file" "$target_so"
-            echo "   Copied $(basename "$so_file") to $INSTALL_DIR"
-        fi
-    done
-    if [ -f "$SRC_DIR/HPRUpdater" ]; then
-        $SUDO install -m 755 "$SRC_DIR/HPRUpdater" "$INSTALL_DIR/HPRUpdater"
-        echo "   HPRUpdater installed to $INSTALL_DIR"
-    fi
+    install_binaries "$SRC_DIR" "$INSTALL_PATH" "$SUDO"
     
     # Update configs
     setup_configs
@@ -761,10 +803,18 @@ update_hpr() {
     setup_desktop_launcher "$INSTALL_PATH"
     
     cleanup_temp
-    echo -e "${BOLD}=================================================${NC}"
-    echo -e "${BOLD}HPR Update Complete!${NC}"
-    echo "   HPR $TAG_NAME has been installed to: $INSTALL_PATH"
-    echo -e "${BOLD}=================================================${NC}"
+    if verify_install "$INSTALL_PATH"; then
+        echo -e "${BOLD}=================================================${NC}"
+        echo -e "${BOLD}HPR Update Complete!${NC}"
+        echo "   HPR $TAG_NAME has been installed to: $INSTALL_PATH"
+        echo -e "${BOLD}=================================================${NC}"
+    else
+        echo -e "${BOLD}${RED}=================================================${NC}"
+        echo -e "${BOLD}${RED}HPR Update Finished With Errors${NC}"
+        echo "   HPR $TAG_NAME was copied to: $INSTALL_PATH"
+        echo "   However, verification failed — see errors above."
+        echo -e "${BOLD}${RED}=================================================${NC}"
+    fi
     echo ""
 }
 
@@ -788,10 +838,14 @@ remove_hpr() {
         echo "   Removing HPR binary, HPRUpdater and shared library (libslint_cpp.so)..."
         $SUDO rm -f "$INSTALL_PATH"
         $SUDO rm -f "$INSTALL_DIR/HPRUpdater"
+        $SUDO rm -f "$INSTALL_DIR/hpr-updater"
+        if [ -L "$INSTALL_DIR/hpr" ] && [ "$(readlink "$INSTALL_DIR/hpr")" = "$INSTALL_PATH" ]; then
+            $SUDO rm -f "$INSTALL_DIR/hpr"
+        fi
         $SUDO rm -f "$INSTALL_DIR"/libslint_cpp.so*
     else
         local SUDO=""
-        if needs_sudo_for_removal "$INSTALL_DIR" || needs_sudo "$INSTALL_PATH"; then
+        if needs_sudo "$INSTALL_DIR" true || needs_sudo "$INSTALL_PATH"; then
             SUDO="sudo"
         fi
         echo -e "${RED}WARNING: '$INSTALL_DIR' is a dedicated HPR directory and will be removed.${NC}"
@@ -804,6 +858,15 @@ remove_hpr() {
             echo ""
             return 0
         fi
+    fi
+
+    if [ -L "$SYSTEM_BIN_LINK" ] && [ "$(readlink "$SYSTEM_BIN_LINK")" = "$INSTALL_PATH" ]; then
+        local bin_sudo=""
+        if needs_sudo "$SYSTEM_BIN_LINK"; then
+            bin_sudo="sudo"
+        fi
+        $bin_sudo rm -f "$SYSTEM_BIN_LINK"
+        echo "   Removed symlink: $SYSTEM_BIN_LINK"
     fi
     
     # Remove desktop launcher files and update caches
