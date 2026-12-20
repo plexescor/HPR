@@ -6,6 +6,9 @@
 
 > HPR is free and open source... forever. If HPR has been useful to you, consider supporting it on ko-fi.
 
+> [!IMPORTANT]
+> **Windows is no longer officially supported.** Official HPR releases now target **Linux only**. Windows support is unmaintained / build-from-source only.
+
 ---
 
 ## Sponsors & Supporters
@@ -144,7 +147,7 @@ HPR features native, lightweight tracking backends for major Linux desktop envir
 | **Linux** | KDE Plasma 6+ | Wayland / X11 | KWin D-Bus scripting | None | ✅ |
 | **Linux** | Cinnamon | X11 / Wayland | `org.Cinnamon.Eval` D-Bus | None | ✅ |
 | **Linux** | niri | Wayland | `niri msg` IPC | None | ✅ |
-| **Windows** | Windows 10 / 11 | Native Desktop | Win32 API (`GetForegroundWindow`) | None | ✅ |
+| **Windows** | Windows 10 / 11 | Native Desktop | Win32 API (`GetForegroundWindow`) | None | ⚠️ Unmaintained (build from source) |
 
 > [!NOTE]
 > **GNOME Window Tracking:** On GNOME desktop environments, HPR requires the custom `lol-another-window-extension` to fetch active window titles. If you install HPR via the interactive Linux installer script, it will automatically prompt and install this extension for you. On GNOME Wayland, a session logout/login is required once to allow GNOME Shell to discover the newly cloned extension.
@@ -183,10 +186,11 @@ curl -fsSL https://raw.githubusercontent.com/plexescor/HPR/main/install.sh | bas
 <summary>The interactive installation script performs the following actions:</summary>
 
 <ul>
-<li><strong>Dependency Verification</strong>: Checks for required CLI tools (<code>curl</code>, <code>tar</code>, <code>xz</code>, <code>dbus-send</code>, <code>git</code>).</li>
+<li><strong>Dependency Verification</strong>: Checks for required CLI tools (<code>curl</code>, <code>tar</code>, <code>xz</code>, <code>unzip</code>, <code>dbus-send</code>, <code>git</code>).</li>
 <li><strong>Re-installation Prevention</strong>: Before running a clean installation, the script verifies if HPR is already installed and warns you to use the update mode instead.</li>
 <li><strong>Flexible Version Selection</strong>: Prompts you to select between installing the Latest release (automatically fetching and displaying the latest tag) or specifying a Custom version (e.g., <code>v0.9.3</code> or <code>0.9.3</code>, with input normalization to prepend <code>v</code> automatically if omitted).</li>
-<li><strong>System Binary Installation</strong>: Prompts you for your preferred system-wide installation path (defaults to <code>/usr/local/bin/HPR</code>) and installs the binary (uses <code>sudo</code> for binary copy only).</li>
+<li><strong>System Binary Installation</strong>: Prompts you for your preferred installation path (defaults to <code>/opt/hpr/HPR</code> with a <code>/usr/local/bin/hpr</code> symlink, plus lowercase <code>hpr</code> and <code>hpr-updater</code> symlinks; uses <code>sudo</code> for system paths only).</li>
+<li><strong>Post-Install Verification</strong>: Checks that runtime libraries are readable and runs <code>ldd</code> to catch missing or incompatible shared libraries before reporting success.</li>
 <li><strong>Configuration Setup</strong>: Creates the config directories (<code>~/.config/HPR</code> and <code>~/.local/share/HPR</code>) and writes the default CSV files if they do not exist.</li>
 <li><strong>User Customization Protection</strong>: Detects if you have modified your CSV configuration files or the custom <code>ui/</code> folder, and preserves your changes. Only untouched default configuration files/folders are updated.</li>
 <li><strong>Wipe Confirmation and Safe Abort</strong>: Before updating or removing HPR, prompts you for a directory wipe confirmation. If you choose to cancel, the entire process aborts immediately, keeping your files safe.</li>
@@ -409,8 +413,8 @@ Each extension runs in its own isolated VM on a dedicated background thread, com
 - Register fully custom window detection backends for compositors HPR doesn't natively support (Note that dynamic backend registration via Lua is currently an experimental feature and may exhibit unstable behavior or minor bugs depending on your desktop setup)
 - Subscribe to HPR's internal event bus and react to state changes
 - Build interactive custom UI panels that render inside HPR via Slint callback bindings
-- **Function Overriding (Advanced)**: Intercept, block, or modify 24+ core C++ functions directly from Lua
-- **Native Shared Libraries (Supercharged)**: Load external `.so`/`.dll` binary files to perform low-level OS operations, custom tray integration, high-performance tasks, or anything you want (must enable *"Allow Extensions to Load Native Libraries"* in Settings)
+- **Function Overriding (Advanced)**: Intercept, block, or modify 30 core C++ functions directly from Lua via `HPR.overrides.*`
+- **Native Shared Libraries (Supercharged)**: Load external `.so`/`.dll` binary files to perform low-level OS operations, custom tray integration, high-performance tasks, or real custom UI (must enable *"Allow Extensions to Load Native Libraries"* in Settings; pure Lua alone isn't suited for custom UI components/windows)
 - AND yes, you can run [Budget Doom](https://github.com/plexescor/HPR-Extensions) (software rendering only)
 
 <p align="center">
@@ -426,10 +430,31 @@ Windows: %APPDATA%\HPR\HPR_Config\extensions\
 
 HPR scans recursively, so subdirectory organization like `extensions/my-backend/sway.lua` works fine.
 
-**A minimal extension** - prints the active app every tick:
+**Developing Extensions (CLI + LuaLS + AI Skill):**
+
+HPR embeds its LuaLS API stub (`HPR_API.lua`), `.luarc.json`, and an AI coding agent skill (`SKILL.md`) right inside the binary — no separate docs or source checkout needed.
+
+```bash
+# Scaffold a new extension folder in pwd (creates <name>.lua, HPR_API.lua, .luarc.json, .agents/skills/hpr-extension/SKILL.md)
+hpr new my-extension
+
+# Run your dev script alongside your installed extensions
+hpr run my-extension/my-extension.lua
+
+# Run ONLY your dev script (isolated debugging)
+hpr run my-extension/my-extension.lua --only
+
+# Update HPR_API.lua and SKILL.md in pwd after upgrading HPR (leaves your .lua and .luarc.json untouched)
+hpr refresh
+```
+
+- Close any already-running HPR instance before using `hpr run`.
+- Pure Lua covers tracking backends, overrides, SQLite analytics, HTTP client/server, events, and sandboxed CSV storage. For full custom UI components or windows, build a native `.so`/`.dll` module (`allow-native-libraries = true`) and marshal UI calls via the exported `HPR_invokeOnSlintThread` symbol.
+
+**A minimal extension** - logs the active app every tick:
 ```lua
 function onTick(delta)
-    print(HPR.getCurrentWindow_E())
+    HPR.log(HPR.extensionName or "demo", HPR.getCurrentWindow())
 end
 ```
 
@@ -439,7 +464,8 @@ end
 |---|---|
 | `init()` | Once on load. Return an integer to set tick interval in ms (default 1000). |
 | `onTick(delta)` | Periodically on the extension's thread. `delta` is actual elapsed ms since last tick. |
-| `onExit()` | Once on shutdown. Must complete within 200ms or HPR force-detaches the thread. |
+| `onExit()` | Once on shutdown. Must complete within `extension-reload-timeout` (default 450ms) or HPR force-detaches the thread. |
+| `onAction()` | Optional (global or `HPR.onAction`). Runs on a detached thread when triggered from the UI. |
 
 **Documentation:**
 
@@ -582,6 +608,16 @@ cd HPR
 ```bash
 cmake -G Ninja -B build
 cmake --build build --parallel 8
+```
+
+**Local Dev PATH & Packaging (Linux):**
+```bash
+# Symlink build/HPR to /usr/local/bin/HPR and /usr/local/bin/hpr
+./addToPath.sh
+
+# Stage, strip binaries, and create build/HPRv<version>-Linux.zip + build/UPDATE_PACKAGE_LINUX.zip
+./package.sh            # reads APP_VERSION automatically
+./package.sh 0.9.15     # optional explicit version override
 ```
 
 > HPR uses slightly patched versions of `sol2`, `lua`, and `sqlite3` in `external/` to avoid compile errors under C++23 strict mode. Use the bundled ones for a clean build. CMake automatically downloads and compiles Slint from source via `FetchContent` using Cargo, static-linking it for maximum runtime performance and lowest memory footprint. It also copies `aliases.csv`, `config.csv`, `ui/`, `assets/`, and install scripts next to the output binary automatically - a fresh build is immediately runnable from the build directory.
