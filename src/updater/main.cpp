@@ -131,59 +131,6 @@ int main(int argc, char *argv[])
         return 1;
     }
 
-    // Verify write permissions and elevate if needed
-    if (!canWriteToDirectory(targetDir) && !isElevated())
-    {
-        std::cout << "[Updater] Installation directory requires administrative privileges. Requesting elevation...\n";
-#ifdef _WIN32
-        wchar_t exePath[MAX_PATH];
-        GetModuleFileNameW(NULL, exePath, MAX_PATH);
-
-        std::wstring allArgs;
-        for (int i = 1; i < argc; ++i)
-        {
-            if (i > 1) allArgs += L" ";
-            std::string s = argv[i];
-            if (s.find(' ') != std::string::npos)
-            {
-                allArgs += L"\"" + std::wstring(s.begin(), s.end()) + L"\"";
-            }
-            else
-            {
-                allArgs += std::wstring(s.begin(), s.end());
-            }
-        }
-
-        SHELLEXECUTEINFOW sei = { sizeof(sei) };
-        sei.lpVerb = L"runas";
-        sei.lpFile = exePath;
-        sei.lpParameters = allArgs.c_str();
-        sei.nShow = SW_SHOW;
-        sei.fMask = SEE_MASK_NOCLOSEPROCESS;
-
-        if (ShellExecuteExW(&sei))
-        {
-            return 0;
-        }
-        else
-        {
-            printErrorAndPause("Administrator elevation was denied. Cannot update HPR in this folder.");
-            return 1;
-        }
-#else
-        std::vector<char*> newArgs;
-        newArgs.push_back(const_cast<char*>("sudo"));
-        for (int i = 0; i < argc; ++i)
-        {
-            newArgs.push_back(argv[i]);
-        }
-        newArgs.push_back(nullptr);
-        execvp("sudo", newArgs.data());
-        printErrorAndPause("Failed to elevate with sudo. Please run the updater as root or with sudo.");
-        return 1;
-#endif
-    }
-
     std::cout << "Target Directory : " << targetDir.string() << "\n";
     std::cout << "Source Directory : " << sourceDir.string() << "\n";
     std::cout << "Privilege Level  : " << (isElevated() ? "Administrator / Root" : "Standard User") << "\n";
@@ -242,47 +189,60 @@ int main(int argc, char *argv[])
 
     // Step 3: Copy update files to target directory
     std::cout << "[3/4] Copying updated files to installation directory...\n";
-    try
-    {
-        std::filesystem::create_directories(targetDir);
 
+    #ifdef _WIN32
+        try
+        {
+            std::filesystem::create_directories(targetDir);
+            for (const auto &entry : std::filesystem::directory_iterator(sourceDir))
+            {
+                std::filesystem::path dest = targetDir / entry.path().filename();
+                std::cout << "      Installing: " << entry.path().filename().string() << "\n";
+                std::error_code ec;
+                std::filesystem::copy(
+                    entry.path(), dest,
+                    std::filesystem::copy_options::overwrite_existing | std::filesystem::copy_options::recursive,
+                    ec);
+                if (ec)
+                {
+                    printErrorAndPause("Failed to copy " + entry.path().filename().string() + ": " + ec.message());
+                    return 1;
+                }
+            }
+            std::cout << "      All files copied successfully.\n\n";
+        }
+        catch (const std::exception &e)
+        {
+            printErrorAndPause("Error during file copy: " + std::string(e.what()));
+            return 1;
+        }
+    #else
+        if (!std::filesystem::exists(sourceDir) || std::filesystem::is_empty(sourceDir))
+        {
+            printErrorAndPause("Source directory is empty or missing.");
+            return 1;
+        }
+
+        // Build one pkexec'd shell command that copies everything + fixes perms.
+        // Only this subprocess is root -- the updater process itself stays unprivileged.
+        std::string script = "mkdir -p \"" + targetDir.string() + "\" && ";
         for (const auto &entry : std::filesystem::directory_iterator(sourceDir))
         {
-            std::filesystem::path dest = targetDir / entry.path().filename();
             std::cout << "      Installing: " << entry.path().filename().string() << "\n";
+            script += "cp -rf \"" + entry.path().string() + "\" \"" + targetDir.string() + "/\" && ";
+        }
+        script += "chmod 755 \"" + (targetDir / "HPR").string() + "\"";
 
-            std::error_code ec;
-            std::filesystem::copy(
-                entry.path(), dest,
-                std::filesystem::copy_options::overwrite_existing | std::filesystem::copy_options::recursive,
-                ec);
+        std::string cmd = "pkexec sh -c '" + script + "'";
+        int result = std::system(cmd.c_str());
 
-            if (ec)
-            {
-                printErrorAndPause("Failed to copy " + entry.path().filename().string() + ": " + ec.message());
-                return 1;
-            }
-
-#ifndef _WIN32
-            // On Linux, make sure HPR binary is marked executable
-            if (entry.path().filename() == "HPR")
-            {
-                std::filesystem::permissions(
-                    dest,
-                    std::filesystem::perms::owner_all | std::filesystem::perms::group_read |
-                    std::filesystem::perms::group_exec | std::filesystem::perms::others_read |
-                    std::filesystem::perms::others_exec,
-                    std::filesystem::perm_options::replace, ec);
-            }
-#endif
+        if (result != 0)
+        {
+            printErrorAndPause("Failed to copy update files (pkexec exit code " + std::to_string(result) + ").");
+            return 1;
         }
         std::cout << "      All files copied successfully.\n\n";
-    }
-    catch (const std::exception &e)
-    {
-        printErrorAndPause("Error during file copy: " + std::string(e.what()));
-        return 1;
-    }
+    #endif
 
     // Step 4: Relaunch updated HPR application
     std::cout << "[4/4] Launching updated HPR...\n";
