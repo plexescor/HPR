@@ -4,7 +4,11 @@
 #include <filesystem>
 #include <fstream>
 #include <print>
+#include <regex>
+#include <sstream>
 #include <string>
+#include <string_view>
+#include <vector>
 
 namespace ExtensionApiStub
 {
@@ -170,8 +174,8 @@ inline constexpr const char *HPR_API_LUA = R"lua(---@meta
 ---@field authorName? string Extension author name (defaults to random "anon_<14 chars>")
 ---@field extensionName? string Extension name (defaults to random "ext_<14 chars>")
 ---@field versionSupport? string[] Supported HPR version strings (leading "v"/"V" is stripped)
----@field useHPRTablePrefix? boolean If false, API functions are also exposed as globals
----@field useLegacyAPISuffix? boolean If true, appends deprecated "_E" suffix to API names
+---@field useHPRTablePrefix? boolean If false, API functions are also exposed as globals (if changed manually, run `hpr refresh` to update IntelliSense)
+---@field useLegacyAPISuffix? boolean If true, appends deprecated "_E" suffix to API names (if changed manually, run `hpr refresh` to update IntelliSense)
 ---@field overrides HPROverrides Table of override hooks for built-in HPR functions
 ---@field onAction? fun() Optional callback invoked when the user triggers this extension's action button
 HPR = {}
@@ -201,12 +205,13 @@ function onAction() end
 -- ============================================================================
 
 ---Enables or disables the deprecated `_E` suffix on all API function names.
----Immediately re-registers all functions.
+---Immediately re-registers all functions. If you change this manually, run `hpr refresh` to update IntelliSense.
 ---@param value boolean
 function HPR.setLegacyAPISuffix(value) end
 
 ---Controls whether API functions live strictly under `HPR.*` or are also mirrored as globals.
 ---When `false`, functions are mirrored globally. Immediately re-registers all functions.
+---If you change this manually, run `hpr refresh` to update IntelliSense.
 ---@param value boolean
 function HPR.setUseHPRTablePrefix(value) end
 
@@ -804,6 +809,7 @@ Read `./HPR_API.lua` before writing or modifying `HPR.*` calls, `HPR.overrides.*
    - Use `HPR.log(HPR.extensionName, "msg")` for logging; avoid `print` spamming inside fast `onTick` loops.
    - `HPR.reloadMyself()` reloads the current extension; `HPR.getLoadedExtensions()` lists `{ authorName, extensionName }`.
    - After upgrading HPR, run `hpr refresh` in this folder to update `HPR_API.lua` and this skill.
+  - If you manually set `HPR.useHPRTablePrefix = false` or `HPR.useLegacyAPISuffix = true` (or call `HPR.setUseHPRTablePrefix(false)` / `HPR.setLegacyAPISuffix(true)`), run `hpr refresh` so it auto-detects those flags and regenerates `HPR_API.lua` with matching IntelliSense aliases (`--no-prefix` / `--legacy` also work explicitly). Prefer `HPR.*` without `_E` for new extensions.
 
 ## Pure Lua vs Native DLL / `.so` Extensions
 - **What pure Lua is great for:**
@@ -975,15 +981,128 @@ inline bool writeTextFile(const std::filesystem::path &path, const std::string &
 	return out.good();
 }
 
-inline int refreshExtensionStub(const std::filesystem::path &targetDir = std::filesystem::current_path())
+inline std::vector<std::string> extractApiFunctionNames()
+{
+	std::vector<std::string> names;
+	std::istringstream iss(HPR_API_LUA);
+	std::string line;
+	constexpr std::string_view prefix = "function HPR.";
+	while (std::getline(iss, line))
+	{
+		if (line.starts_with(prefix))
+		{
+			size_t nameStart = prefix.size();
+			size_t parenPos = line.find('(', nameStart);
+			if (parenPos != std::string::npos && parenPos > nameStart)
+			{
+				names.push_back(line.substr(nameStart, parenPos - nameStart));
+			}
+		}
+	}
+	return names;
+}
+
+inline std::string buildApiStub(bool includeGlobals, bool includeLegacy)
+{
+	std::string out(HPR_API_LUA);
+	if (!includeGlobals && !includeLegacy)
+	{
+		return out;
+	}
+
+	auto names = extractApiFunctionNames();
+
+	if (includeGlobals)
+	{
+		out += "\n-- ============================================================================\n";
+		out += "-- Global aliases (HPR.useHPRTablePrefix = false)\n";
+		out += "-- ============================================================================\n\n";
+		for (const auto &name : names)
+		{
+			out += name + " = HPR." + name + "\n";
+		}
+	}
+
+	if (includeLegacy)
+	{
+		out += "\n-- ============================================================================\n";
+		out += "-- Legacy _E aliases (HPR.useLegacyAPISuffix = true)\n";
+		out += "-- ============================================================================\n\n";
+		for (const auto &name : names)
+		{
+			out += "---@deprecated Use HPR." + name + " instead\n";
+			out += "HPR." + name + "_E = HPR." + name + "\n";
+		}
+	}
+
+	if (includeGlobals && includeLegacy)
+	{
+		out += "\n-- ============================================================================\n";
+		out += "-- Legacy global _E aliases (useHPRTablePrefix = false & useLegacyAPISuffix = true)\n";
+		out += "-- ============================================================================\n\n";
+		for (const auto &name : names)
+		{
+			out += "---@deprecated Use HPR." + name + " instead\n";
+			out += name + "_E = HPR." + name + "\n";
+		}
+	}
+
+	return out;
+}
+
+inline void detectStubFlagsInDir(const std::filesystem::path &dir, bool &includeGlobals, bool &includeLegacy)
 {
 	namespace fs = std::filesystem;
+	static const std::regex noPrefixRe(
+		R"((?:HPR\.)?useHPRTablePrefix\s*=\s*false|(?:HPR\.)?setUseHPRTablePrefix\s*\(\s*false\s*\))");
+	static const std::regex legacyRe(
+		R"((?:HPR\.)?useLegacyAPISuffix\s*=\s*true|(?:HPR\.)?setLegacyAPISuffix\s*\(\s*true\s*\))");
+
+	if (!fs::exists(dir) || !fs::is_directory(dir))
+	{
+		return;
+	}
+
+	for (const auto &entry : fs::directory_iterator(dir))
+	{
+		if (!entry.is_regular_file() || entry.path().extension() != ".lua" ||
+			entry.path().filename() == "HPR_API.lua")
+		{
+			continue;
+		}
+		std::ifstream in(entry.path());
+		if (!in.is_open())
+		{
+			continue;
+		}
+		std::ostringstream buf;
+		buf << in.rdbuf();
+		std::string contents = buf.str();
+		if (std::regex_search(contents, noPrefixRe))
+		{
+			includeGlobals = true;
+		}
+		if (std::regex_search(contents, legacyRe))
+		{
+			includeLegacy = true;
+		}
+	}
+}
+
+inline int refreshExtensionStub(const std::filesystem::path &targetDir = std::filesystem::current_path(),
+								bool forceGlobals = false, bool forceLegacy = false)
+{
+	namespace fs = std::filesystem;
+	bool includeGlobals = forceGlobals;
+	bool includeLegacy = forceLegacy;
 	try
 	{
+		detectStubFlagsInDir(targetDir, includeGlobals, includeLegacy);
+
 		fs::path skillDir = targetDir / ".agents" / "skills" / "hpr-extension";
 		fs::create_directories(skillDir);
 
-		if (!writeTextFile(targetDir / "HPR_API.lua", HPR_API_LUA) ||
+		if (!writeTextFile(targetDir / "HPR_API.lua", buildApiStub(includeGlobals, includeLegacy)) ||
 			!writeTextFile(skillDir / "SKILL.md", EXTENSION_SKILL_MD))
 		{
 			return 1;
@@ -996,12 +1115,14 @@ inline int refreshExtensionStub(const std::filesystem::path &targetDir = std::fi
 	}
 
 	std::println("Refreshed HPR extension docs in: {}", targetDir.string());
-	std::println("  - HPR_API.lua");
+	std::println("  - HPR_API.lua (globals: {}, legacy _E: {})", includeGlobals ? "on" : "off",
+				 includeLegacy ? "on" : "off");
 	std::println("  - .agents/skills/hpr-extension/SKILL.md");
 	return 0;
 }
 
-inline int createExtensionScaffold(const std::string &extensionName)
+inline int createExtensionScaffold(const std::string &extensionName, bool includeGlobals = false,
+								   bool includeLegacy = false)
 {
 	if (extensionName.empty() || extensionName == "." || extensionName == ".." ||
 		extensionName.find('/') != std::string::npos || extensionName.find('\\') != std::string::npos ||
@@ -1033,7 +1154,7 @@ inline int createExtensionScaffold(const std::string &extensionName)
 		fs::path skillDir = targetDir / ".agents" / "skills" / "hpr-extension";
 		fs::create_directories(skillDir);
 
-		if (!writeTextFile(targetDir / "HPR_API.lua", HPR_API_LUA) ||
+		if (!writeTextFile(targetDir / "HPR_API.lua", buildApiStub(includeGlobals, includeLegacy)) ||
 			!writeTextFile(targetDir / ".luarc.json", LUARC_JSON) ||
 			!writeTextFile(targetDir / (extensionName + ".lua"), makeExtensionTemplate(extensionName)) ||
 			!writeTextFile(skillDir / "SKILL.md", EXTENSION_SKILL_MD))
@@ -1049,7 +1170,8 @@ inline int createExtensionScaffold(const std::string &extensionName)
 
 	std::println("Created HPR extension '{}' at: {}", extensionName, targetDir.string());
 	std::println("  - {}.lua", extensionName);
-	std::println("  - HPR_API.lua");
+	std::println("  - HPR_API.lua (globals: {}, legacy _E: {})", includeGlobals ? "on" : "off",
+				 includeLegacy ? "on" : "off");
 	std::println("  - .luarc.json");
 	std::println("  - .agents/skills/hpr-extension/SKILL.md");
 	std::println("\nOpen '{}/' in an editor with LuaLS (lua-language-server) for autocomplete and docs.", extensionName);

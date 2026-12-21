@@ -63,17 +63,60 @@ int main(int argc, char *argv[])
 
 	if (argc >= 2 && std::string_view(argv[1]) == "new")
 	{
-		if (argc < 3)
+		std::string extName;
+		bool includeGlobals = false;
+		bool includeLegacy = false;
+		for (int i = 2; i < argc; ++i)
 		{
-			std::println(stderr, "Usage: hpr new <extension-name>");
+			std::string_view arg(argv[i]);
+			if (arg == "--no-prefix")
+			{
+				includeGlobals = true;
+			}
+			else if (arg == "--legacy")
+			{
+				includeLegacy = true;
+			}
+			else if (extName.empty())
+			{
+				extName = arg;
+			}
+			else
+			{
+				std::println(stderr, "Usage: hpr new <extension-name> [--no-prefix] [--legacy]");
+				return 1;
+			}
+		}
+		if (extName.empty())
+		{
+			std::println(stderr, "Usage: hpr new <extension-name> [--no-prefix] [--legacy]");
 			return 1;
 		}
-		return ExtensionApiStub::createExtensionScaffold(argv[2]);
+		return ExtensionApiStub::createExtensionScaffold(extName, includeGlobals, includeLegacy);
 	}
 
 	if (argc >= 2 && std::string_view(argv[1]) == "refresh")
 	{
-		return ExtensionApiStub::refreshExtensionStub();
+		bool forceGlobals = false;
+		bool forceLegacy = false;
+		for (int i = 2; i < argc; ++i)
+		{
+			std::string_view arg(argv[i]);
+			if (arg == "--no-prefix")
+			{
+				forceGlobals = true;
+			}
+			else if (arg == "--legacy")
+			{
+				forceLegacy = true;
+			}
+			else
+			{
+				std::println(stderr, "Usage: hpr refresh [--no-prefix] [--legacy]");
+				return 1;
+			}
+		}
+		return ExtensionApiStub::refreshExtensionStub(std::filesystem::current_path(), forceGlobals, forceLegacy);
 	}
 
 	if (argc >= 2 && std::string_view(argv[1]) == "run")

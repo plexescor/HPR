@@ -444,6 +444,8 @@ hpr run my-extension/my-extension.lua
 hpr run my-extension/my-extension.lua --only
 
 # Update HPR_API.lua and SKILL.md in pwd after upgrading HPR (leaves your .lua and .luarc.json untouched)
+# Auto-detects HPR.useHPRTablePrefix = false and HPR.useLegacyAPISuffix = true in *.lua;
+# pass --no-prefix and/or --legacy to enable them explicitly (also works with `hpr new`)
 hpr refresh
 ```
 
