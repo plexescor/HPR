@@ -653,3 +653,5 @@ If HPR has been useful to you, a Ko-fi helps keep development going: [ko-fi.com/
     C++23 · Slint 1.19.0 · SQLite3 amalgamation · sqlite_modern_cpp · Lua 5.4 · sol2
   </sub>
 </p>
+
+TODO: make HPR_API.lua support no table prefix
