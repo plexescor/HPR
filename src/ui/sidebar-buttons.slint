@@ -133,8 +133,8 @@ export component SidebarButtons {
             position: root.position;
             icon: @image-url("./images/ko-fi.svg");
             icon-light: @image-url("./images/ko-fi-light.svg");
-            tip: "Support on Ko-fi";
-            clicked => { root.openKofi(); }
+            tip: "Donations";
+            clicked => { root.activeViewChanged("DONATION"); }
         }
 
         if !allowSidebarCustomization_S || !hideSidebarFeedback_S : SidebarButton {
@@ -261,8 +261,8 @@ export component SidebarButtons {
             position: root.position;
             icon: @image-url("./images/ko-fi.svg");
             icon-light: @image-url("./images/ko-fi-light.svg");
-            tip: "Support on Ko-fi";
-            clicked => { root.openKofi(); }
+            tip: "Donations";
+            clicked => { root.activeViewChanged("DONATION"); }
         }
 
         if !allowSidebarCustomization_S || !hideSidebarFeedback_S : SidebarButton {

@@ -9,10 +9,14 @@
 #include "slint-interpreter.h"
 #include "telemetryManager.hpp"
 #include "updateManager.hpp"
+#include <algorithm>
+#include <cctype>
 #include <chrono>
+#include <cstdlib>
 #include <iomanip>
 #include <sstream>
 #include <thread>
+#include <vector>
 
 // Slint stuff
 #include "app-window.h"
@@ -25,6 +29,362 @@
 namespace
 {
 const std::string FIREBASE_HOST = "humanpatternrecorder-default-rtdb.firebaseio.com";
+
+struct DonorEntryData
+{
+	std::string name;
+	std::string date;
+	double amount = 0.0;
+	int index = 0;
+};
+
+struct PreviousGoalData
+{
+	std::string month;
+	double total = 0.0;
+	double received = 0.0;
+	int index = 0;
+};
+
+struct DonationPayload
+{
+	double total = 0.0;
+	double received = 0.0;
+	std::string currency = "$";
+	std::string message;
+	std::string currentMonth;
+	std::string errorMsg;
+	std::vector<DonorEntryData> donors;
+	std::vector<PreviousGoalData> previousGoals;
+};
+
+bool extractJsonNumber(const std::string &json, const std::string &key, double &outVal)
+{
+	std::string needle = "\"" + key + "\"";
+	size_t pos = json.find(needle);
+	if (pos == std::string::npos)
+		return false;
+	pos = json.find(':', pos + needle.size());
+	if (pos == std::string::npos)
+		return false;
+	++pos;
+	while (pos < json.size() && std::isspace(static_cast<unsigned char>(json[pos])))
+		++pos;
+	char *endPtr = nullptr;
+	double val = std::strtod(json.c_str() + pos, &endPtr);
+	if (endPtr == json.c_str() + pos)
+		return false;
+	outVal = val;
+	return true;
+}
+
+bool extractJsonString(const std::string &json, const std::string &key, std::string &outVal)
+{
+	std::string needle = "\"" + key + "\"";
+	size_t pos = json.find(needle);
+	if (pos == std::string::npos)
+		return false;
+	pos = json.find(':', pos + needle.size());
+	if (pos == std::string::npos)
+		return false;
+	++pos;
+	while (pos < json.size() && std::isspace(static_cast<unsigned char>(json[pos])))
+		++pos;
+	if (pos >= json.size() || json[pos] != '"')
+		return false;
+	++pos;
+	std::string result;
+	while (pos < json.size() && json[pos] != '"')
+	{
+		if (json[pos] == '\\' && pos + 1 < json.size())
+		{
+			char next = json[++pos];
+			switch (next)
+			{
+			case 'n': result.push_back('\n'); break;
+			case 'r': result.push_back('\r'); break;
+			case 't': result.push_back('\t'); break;
+			case '"': result.push_back('"'); break;
+			case '\\': result.push_back('\\'); break;
+			case '/': result.push_back('/'); break;
+			default: result.push_back(next); break;
+			}
+		}
+		else
+		{
+			result.push_back(json[pos]);
+		}
+		++pos;
+	}
+	outVal = std::move(result);
+	return true;
+}
+
+void extractDonors(const std::string &json, std::vector<DonorEntryData> &outDonors)
+{
+	outDonors.clear();
+	std::string needle = "\"donors\"";
+	size_t pos = json.find(needle);
+	if (pos == std::string::npos)
+		return;
+	pos = json.find('{', pos + needle.size());
+	if (pos == std::string::npos)
+		return;
+
+	// Find matching closing brace for the "donors" object
+	size_t endPos = pos + 1;
+	int depth = 1;
+	bool inString = false;
+	while (endPos < json.size() && depth > 0)
+	{
+		char c = json[endPos];
+		if (inString)
+		{
+			if (c == '\\' && endPos + 1 < json.size())
+				++endPos;
+			else if (c == '"')
+				inString = false;
+		}
+		else
+		{
+			if (c == '"')
+				inString = true;
+			else if (c == '{')
+				++depth;
+			else if (c == '}')
+				--depth;
+		}
+		++endPos;
+	}
+	if (depth != 0)
+		return;
+
+	const std::string donorsObj = json.substr(pos + 1, (endPos - 1) - (pos + 1));
+
+	// Iterate each child "{ ... }" entry inside donorsObj
+	size_t cursor = 0;
+	while (cursor < donorsObj.size())
+	{
+		size_t objStart = donorsObj.find('{', cursor);
+		if (objStart == std::string::npos)
+			break;
+		size_t objEnd = objStart + 1;
+		int objDepth = 1;
+		bool objInStr = false;
+		while (objEnd < donorsObj.size() && objDepth > 0)
+		{
+			char c = donorsObj[objEnd];
+			if (objInStr)
+			{
+				if (c == '\\' && objEnd + 1 < donorsObj.size())
+					++objEnd;
+				else if (c == '"')
+					objInStr = false;
+			}
+			else
+			{
+				if (c == '"')
+					objInStr = true;
+				else if (c == '{')
+					++objDepth;
+				else if (c == '}')
+					--objDepth;
+			}
+			++objEnd;
+		}
+		if (objDepth != 0)
+			break;
+
+		std::string entryJson = donorsObj.substr(objStart, objEnd - objStart);
+		DonorEntryData entry;
+		extractJsonString(entryJson, "name", entry.name);
+		extractJsonString(entryJson, "date", entry.date);
+		extractJsonNumber(entryJson, "amount", entry.amount);
+		double idxVal = 0.0;
+		extractJsonNumber(entryJson, "index", idxVal);
+		entry.index = static_cast<int>(idxVal);
+		if (!entry.name.empty())
+			outDonors.push_back(std::move(entry));
+
+		cursor = objEnd;
+	}
+
+	std::sort(outDonors.begin(), outDonors.end(),
+			  [](const DonorEntryData &a, const DonorEntryData &b)
+			  { return a.index > b.index; });
+}
+
+std::string stripNestedJsonObjects(const std::string &json)
+{
+	std::string out;
+	out.reserve(json.size());
+	int depth = 0;
+	bool inString = false;
+	for (size_t i = 0; i < json.size(); ++i)
+	{
+		char c = json[i];
+		if (inString)
+		{
+			if (depth <= 1)
+				out.push_back(c);
+			if (c == '\\' && i + 1 < json.size())
+			{
+				++i;
+				if (depth <= 1)
+					out.push_back(json[i]);
+			}
+			else if (c == '"')
+			{
+				inString = false;
+			}
+			continue;
+		}
+		if (c == '"')
+		{
+			inString = true;
+			if (depth <= 1)
+				out.push_back(c);
+		}
+		else if (c == '{')
+		{
+			++depth;
+			if (depth == 1)
+				out.push_back(c);
+		}
+		else if (c == '}')
+		{
+			if (depth == 1)
+				out.push_back(c);
+			if (depth > 0)
+				--depth;
+		}
+		else if (depth <= 1)
+		{
+			out.push_back(c);
+		}
+	}
+	return out;
+}
+
+void extractPreviousGoals(const std::string &json, std::vector<PreviousGoalData> &outGoals)
+{
+	outGoals.clear();
+	std::string needle = "\"previousGoals\"";
+	size_t pos = json.find(needle);
+	if (pos == std::string::npos)
+		return;
+	pos = json.find('{', pos + needle.size());
+	if (pos == std::string::npos)
+		return;
+
+	size_t endPos = pos + 1;
+	int depth = 1;
+	bool inString = false;
+	while (endPos < json.size() && depth > 0)
+	{
+		char c = json[endPos];
+		if (inString)
+		{
+			if (c == '\\' && endPos + 1 < json.size())
+				++endPos;
+			else if (c == '"')
+				inString = false;
+		}
+		else
+		{
+			if (c == '"')
+				inString = true;
+			else if (c == '{')
+				++depth;
+			else if (c == '}')
+				--depth;
+		}
+		++endPos;
+	}
+	if (depth != 0)
+		return;
+
+	const std::string goalsObj = json.substr(pos + 1, (endPos - 1) - (pos + 1));
+
+	size_t cursor = 0;
+	while (cursor < goalsObj.size())
+	{
+		size_t objStart = goalsObj.find('{', cursor);
+		if (objStart == std::string::npos)
+			break;
+		size_t objEnd = objStart + 1;
+		int objDepth = 1;
+		bool objInStr = false;
+		while (objEnd < goalsObj.size() && objDepth > 0)
+		{
+			char c = goalsObj[objEnd];
+			if (objInStr)
+			{
+				if (c == '\\' && objEnd + 1 < goalsObj.size())
+					++objEnd;
+				else if (c == '"')
+					objInStr = false;
+			}
+			else
+			{
+				if (c == '"')
+					objInStr = true;
+				else if (c == '{')
+					++objDepth;
+				else if (c == '}')
+					--objDepth;
+			}
+			++objEnd;
+		}
+		if (objDepth != 0)
+			break;
+
+		std::string entryJson = goalsObj.substr(objStart, objEnd - objStart);
+		PreviousGoalData entry;
+		extractJsonString(entryJson, "month", entry.month);
+		extractJsonNumber(entryJson, "totalAmount", entry.total);
+		extractJsonNumber(entryJson, "receivedAmount", entry.received);
+		double idxVal = 0.0;
+		extractJsonNumber(entryJson, "index", idxVal);
+		entry.index = static_cast<int>(idxVal);
+		if (!entry.month.empty())
+			outGoals.push_back(std::move(entry));
+
+		cursor = objEnd;
+	}
+
+	std::sort(outGoals.begin(), outGoals.end(),
+			  [](const PreviousGoalData &a, const PreviousGoalData &b)
+			  { return a.index > b.index; });
+}
+
+DonationPayload fetchDonationPayload()
+{
+	DonationPayload data;
+	auto response = NativeNet::httpGet(FIREBASE_HOST, "/donation.json", true, {});
+	const std::string &body = response.first;
+	int status = response.second;
+
+	if (status != 200 || body.empty() || body == "null")
+	{
+		data.errorMsg = "Could not load donation data (offline or unavailable).";
+		return data;
+	}
+
+	const std::string topLevel = stripNestedJsonObjects(body);
+	bool hasTotal = extractJsonNumber(topLevel, "totalAmount", data.total);
+	bool hasReceived = extractJsonNumber(topLevel, "receivedAmount", data.received);
+	extractJsonString(topLevel, "currency", data.currency);
+	extractJsonString(topLevel, "message", data.message);
+	extractJsonString(topLevel, "currentMonth", data.currentMonth);
+	extractDonors(body, data.donors);
+	extractPreviousGoals(body, data.previousGoals);
+	if (!hasTotal || !hasReceived)
+	{
+		data.errorMsg = "Donation data format is invalid.";
+	}
+	return data;
+}
 
 
 std::string jsonEscape(const std::string &input)
@@ -281,6 +641,67 @@ UiEventBridge::UiEventBridge(slint::ComponentHandle<MainWindow> &ui, ExtensionMa
 #else
 			int lol = system("xdg-open https://ko-fi.com/Plexescor &");
 #endif
+		});
+
+	auto compiledDonationWeak = slint::ComponentWeakHandle<MainWindow>(ui);
+	ui->on_fetchDonationInfo(
+		[compiledDonationWeak]()
+		{
+			if (auto handle = compiledDonationWeak.lock())
+			{
+				(*handle)->set_donationLoading_S(true);
+				(*handle)->set_donationError_S("");
+			}
+
+			std::thread(
+				[compiledDonationWeak]()
+				{
+					DonationPayload data = fetchDonationPayload();
+					slint::invoke_from_event_loop(
+						[compiledDonationWeak, data]()
+						{
+							if (auto handle = compiledDonationWeak.lock())
+							{
+								(*handle)->set_donationLoading_S(false);
+								if (!data.errorMsg.empty())
+								{
+									(*handle)->set_donationError_S(slint::SharedString(data.errorMsg));
+									return;
+								}
+								(*handle)->set_donationError_S("");
+								(*handle)->set_donationTotal_S(static_cast<float>(data.total));
+								(*handle)->set_donationReceived_S(static_cast<float>(data.received));
+								(*handle)->set_donationCurrency_S(slint::SharedString(data.currency));
+								(*handle)->set_donationMessage_S(slint::SharedString(data.message));
+								(*handle)->set_donationCurrentMonth_S(slint::SharedString(data.currentMonth));
+
+								auto donorsModel = std::make_shared<slint::VectorModel<DonorEntry>>();
+								for (const auto &d : data.donors)
+								{
+									DonorEntry row;
+									row.name = slint::SharedString(d.name);
+									row.amount = static_cast<float>(d.amount);
+									row.date = slint::SharedString(d.date);
+									row.index = d.index;
+									donorsModel->push_back(row);
+								}
+								(*handle)->set_donationDonors_S(donorsModel);
+
+								auto prevGoalsModel = std::make_shared<slint::VectorModel<PreviousGoalEntry>>();
+								for (const auto &g : data.previousGoals)
+								{
+									PreviousGoalEntry row;
+									row.month = slint::SharedString(g.month);
+									row.total_amount = static_cast<float>(g.total);
+									row.received_amount = static_cast<float>(g.received);
+									row.index = g.index;
+									prevGoalsModel->push_back(row);
+								}
+								(*handle)->set_donationPreviousGoals_S(prevGoalsModel);
+							}
+						});
+				})
+				.detach();
 		});
 
 	ui->on_openReleases(
@@ -882,6 +1303,76 @@ UiEventBridge::UiEventBridge(slint::ComponentHandle<slint::interpreter::Componen
             int idc = system("xdg-open https://ko-fi.com/Plexescor &");
 #endif
 						 return slint::interpreter::Value(); // void return
+					 });
+
+	auto interpDonationWeak = slint::ComponentWeakHandle<slint::interpreter::ComponentInstance>(ui);
+	ui->set_callback("fetchDonationInfo",
+					 [interpDonationWeak](auto args) -> slint::interpreter::Value
+					 {
+						 if (auto handle = interpDonationWeak.lock())
+						 {
+							 (*handle)->set_property("donationLoading_S", true);
+							 (*handle)->set_property("donationError_S", slint::SharedString(""));
+						 }
+
+						 std::thread(
+							 [interpDonationWeak]()
+							 {
+								 DonationPayload data = fetchDonationPayload();
+								 slint::invoke_from_event_loop(
+									 [interpDonationWeak, data]()
+									 {
+										 if (auto handle = interpDonationWeak.lock())
+										 {
+											 (*handle)->set_property("donationLoading_S", false);
+											 if (!data.errorMsg.empty())
+											 {
+												 (*handle)->set_property("donationError_S",
+																		 slint::SharedString(data.errorMsg));
+												 return;
+											 }
+											 (*handle)->set_property("donationError_S", slint::SharedString(""));
+											 (*handle)->set_property("donationTotal_S", data.total);
+											 (*handle)->set_property("donationReceived_S", data.received);
+											 (*handle)->set_property("donationCurrency_S",
+																	 slint::SharedString(data.currency));
+											 (*handle)->set_property("donationMessage_S",
+																	 slint::SharedString(data.message));
+											 (*handle)->set_property("donationCurrentMonth_S",
+																	 slint::SharedString(data.currentMonth));
+
+											 auto donorsModel =
+												 std::make_shared<slint::VectorModel<slint::interpreter::Value>>();
+											 for (const auto &d : data.donors)
+											 {
+												 slint::interpreter::Struct row;
+												 row.set_field("name", slint::SharedString(d.name));
+												 row.set_field("amount", d.amount);
+												 row.set_field("date", slint::SharedString(d.date));
+												 row.set_field("index", static_cast<double>(d.index));
+												 donorsModel->push_back(row);
+											 }
+											 (*handle)->set_property("donationDonors_S",
+																	 slint::interpreter::Value(donorsModel));
+
+											 auto prevGoalsModel =
+												 std::make_shared<slint::VectorModel<slint::interpreter::Value>>();
+											 for (const auto &g : data.previousGoals)
+											 {
+												 slint::interpreter::Struct row;
+												 row.set_field("month", slint::SharedString(g.month));
+												 row.set_field("total-amount", g.total);
+												 row.set_field("received-amount", g.received);
+												 row.set_field("index", static_cast<double>(g.index));
+												 prevGoalsModel->push_back(row);
+											 }
+											 (*handle)->set_property("donationPreviousGoals_S",
+																	 slint::interpreter::Value(prevGoalsModel));
+										 }
+									 });
+							 })
+							 .detach();
+						 return slint::interpreter::Value();
 					 });
 
 	ui->set_callback("openReleases",

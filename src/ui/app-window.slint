@@ -16,6 +16,7 @@ import { SettingsView } from "./settings-view.slint";
 import { Palette } from "./palette.slint";
 import { Card } from "./card.slint";
 import { FeedbackView } from "./feedback-view.slint";
+import { DonationView, DonorEntry, PreviousGoalEntry } from "./donation-view.slint";
 import { ThemesView } from "./themes-view.slint";
 import { MiscImageView } from "./misc-image-view.slint";
 import { SidebarButtons } from "./sidebar-buttons.slint";
@@ -58,6 +59,16 @@ export component MainWindow inherits Window {
     callback loadHistoricalData_Number(int, string);
     callback loadHistoricalData_Range(string, string, string);
     callback loadInsights;
+    callback fetchDonationInfo();
+    in-out property <float> donationTotal_S: 0;
+    in-out property <float> donationReceived_S: 0;
+    in-out property <string> donationCurrency_S: "$";
+    in-out property <string> donationMessage_S: "";
+    in-out property <string> donationCurrentMonth_S: "";
+    in-out property <bool> donationLoading_S: false;
+    in-out property <string> donationError_S: "";
+    in-out property <[DonorEntry]> donationDonors_S: [];
+    in-out property <[PreviousGoalEntry]> donationPreviousGoals_S: [];
     callback loadLiveData;
     callback tabViewClicked;
     callback siteViewClicked;
@@ -683,6 +694,20 @@ export component MainWindow inherits Window {
                     root.sendFeedback(email, message);
                 }
             }
+            if active-view == "DONATION" : DonationView {
+                vertical-stretch: 1;
+                total-amount: root.donationTotal_S;
+                received-amount: root.donationReceived_S;
+                currency: root.donationCurrency_S;
+                message: root.donationMessage_S;
+                current-month: root.donationCurrentMonth_S;
+                is-loading: root.donationLoading_S;
+                error-text: root.donationError_S;
+                donors: root.donationDonors_S;
+                previous-goals: root.donationPreviousGoals_S;
+                refresh-clicked => { root.fetchDonationInfo(); }
+                open-kofi => { root.openKofi(); }
+            }
 
         }
 
@@ -761,7 +786,12 @@ export component MainWindow inherits Window {
                     showMiscImagePanel_S: root.showMiscImagePanel_S;
                     reloadUi => { root.reloadUi(); }
                     openKofi => { root.openKofi(); }
-                    activeViewChanged(v) => { root.active-view = v; }
+                    activeViewChanged(v) => {
+                        root.active-view = v;
+                        if v == "DONATION" {
+                            root.fetchDonationInfo();
+                        }
+                    }
                     loadInsights => { root.loadInsights(); }
                 }
             }

@@ -1,0 +1,660 @@
+import { Card } from "./card.slint";
+import { SectionHeader } from "./section-header.slint";
+import { Palette } from "./palette.slint";
+
+export struct DonorEntry {
+    name: string,
+    amount: float,
+    date: string,
+    index: int,
+}
+
+export struct PreviousGoalEntry {
+    month: string,
+    total-amount: float,
+    received-amount: float,
+    index: int,
+}
+
+export component DonationView {
+    in property <float> total-amount: 0;
+    in property <float> received-amount: 0;
+    in property <string> currency: "$";
+    in property <string> message: "";
+    in property <string> current-month: "";
+    in property <bool> is-loading: false;
+    in property <string> error-text: "";
+    in property <[DonorEntry]> donors: [];
+    in property <[PreviousGoalEntry]> previous-goals: [];
+    in-out property <string> sub-view: "GOAL";
+
+    callback refresh-clicked();
+    callback open-kofi();
+
+    property <float> progress-ratio: total-amount > 0 ? Math.max(0.0, Math.min(1.0, received-amount / total-amount)) : 0.0;
+    property <int> progress-percent: Math.round(progress-ratio * 100);
+    property <color> status-color: progress-percent < 33 ? #ff5e5b : progress-percent < 66 ? #f59e0b : #22c55e;
+    property <bool> goal-reached: !root.is-loading && root.total-amount > 0 && root.received-amount >= root.total-amount;
+
+    property <duration> confetti-start: 0ms;
+    property <bool> confetti-active: false;
+    property <float> confetti-t: root.confetti-active ? Math.max(0.0, Math.min(1.0, (animation-tick() - root.confetti-start) / 5000ms)) : 0.0;
+
+    function trigger-confetti() {
+        root.confetti-start = animation-tick();
+        root.confetti-active = true;
+        confetti-timer.running = false;
+        confetti-timer.running = true;
+    }
+
+    confetti-timer := Timer {
+        interval: 5100ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.confetti-active = false;
+        }
+    }
+
+    init => {
+        if (root.goal-reached) {
+            root.trigger-confetti();
+        }
+    }
+
+    changed goal-reached => {
+        if (root.goal-reached) {
+            root.trigger-confetti();
+        }
+    }
+
+    VerticalLayout {
+        padding: 12px * Palette.scale;
+        padding-top: 6px * Palette.scale;
+        spacing: 15px * Palette.scale;
+        height: 100%;
+
+        HorizontalLayout {
+            alignment: space-between;
+            vertical-stretch: 0;
+            padding-top: 4px * Palette.scale;
+            HorizontalLayout {
+                spacing: 8px * Palette.scale;
+                alignment: start;
+                SectionHeader { label: "DONATIONS"; }
+
+                goal-btn := Rectangle {
+                    width: goal-lbl.preferred-width + 20px * Palette.scale;
+                    height: 26px * Palette.scale;
+                    border-radius: 6px * Palette.scale;
+                    border-width: 1px;
+                    border-color: root.sub-view == "GOAL" ? root.status-color : (ta-goal.has-hover ? Palette.input-border-hover : Palette.input-border);
+                    background: root.sub-view == "GOAL" ? root.status-color.transparentize(0.84) : (ta-goal.pressed ? Palette.input-bg-press : ta-goal.has-hover ? Palette.input-bg-hover : Palette.input-bg);
+
+                    goal-lbl := Text {
+                        text: "GOAL";
+                        font-size: 9px * Palette.scale;
+                        font-weight: 700;
+                        letter-spacing: 1.2px * Palette.scale;
+                        color: root.sub-view == "GOAL" ? root.status-color : Palette.text-primary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    ta-goal := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.sub-view = "GOAL"; }
+                    }
+                }
+
+                donors-btn := Rectangle {
+                    width: donors-lbl.preferred-width + 20px * Palette.scale;
+                    height: 26px * Palette.scale;
+                    border-radius: 6px * Palette.scale;
+                    border-width: 1px;
+                    border-color: root.sub-view == "DONORS" ? root.status-color : (ta-donors.has-hover ? Palette.input-border-hover : Palette.input-border);
+                    background: root.sub-view == "DONORS" ? root.status-color.transparentize(0.84) : (ta-donors.pressed ? Palette.input-bg-press : ta-donors.has-hover ? Palette.input-bg-hover : Palette.input-bg);
+
+                    donors-lbl := Text {
+                        text: "DONORS";
+                        font-size: 9px * Palette.scale;
+                        font-weight: 700;
+                        letter-spacing: 1.2px * Palette.scale;
+                        color: root.sub-view == "DONORS" ? root.status-color : Palette.text-primary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    ta-donors := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.sub-view = "DONORS"; }
+                    }
+                }
+
+                prev-btn := Rectangle {
+                    width: prev-lbl.preferred-width + 20px * Palette.scale;
+                    height: 26px * Palette.scale;
+                    border-radius: 6px * Palette.scale;
+                    border-width: 1px;
+                    border-color: root.sub-view == "PREVIOUS" ? root.status-color : (ta-prev.has-hover ? Palette.input-border-hover : Palette.input-border);
+                    background: root.sub-view == "PREVIOUS" ? root.status-color.transparentize(0.84) : (ta-prev.pressed ? Palette.input-bg-press : ta-prev.has-hover ? Palette.input-bg-hover : Palette.input-bg);
+
+                    prev-lbl := Text {
+                        text: "PREVIOUS GOALS";
+                        font-size: 9px * Palette.scale;
+                        font-weight: 700;
+                        letter-spacing: 1.2px * Palette.scale;
+                        color: root.sub-view == "PREVIOUS" ? root.status-color : Palette.text-primary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+
+                    ta-prev := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.sub-view = "PREVIOUS"; }
+                    }
+                }
+            }
+
+            refresh-btn := Rectangle {
+                width: refresh-lbl.preferred-width + 20px * Palette.scale;
+                height: 26px * Palette.scale;
+                border-radius: 6px * Palette.scale;
+                border-width: 1px;
+                border-color: ta-refresh.has-hover ? Palette.input-border-hover : Palette.input-border;
+                background: ta-refresh.pressed ? Palette.input-bg-press : ta-refresh.has-hover ? Palette.input-bg-hover : Palette.input-bg;
+
+                refresh-lbl := Text {
+                    text: root.is-loading ? "LOADING..." : "REFRESH";
+                    font-size: 9px * Palette.scale;
+                    font-weight: 700;
+                    letter-spacing: 1.2px * Palette.scale;
+                    color: Palette.text-primary;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+
+                ta-refresh := TouchArea {
+                    enabled: !root.is-loading;
+                    mouse-cursor: pointer;
+                    clicked => { root.refresh-clicked(); }
+                }
+            }
+        }
+
+        if root.sub-view == "DONORS" : Card {
+            vertical-stretch: 1;
+
+            Flickable {
+                width: 100%;
+                height: 100%;
+                interactive: true;
+                content-height: donorsContent.preferred-height;
+
+                donorsContent := VerticalLayout {
+                    width: 100%;
+                    padding: 24px * Palette.scale;
+                    spacing: 12px * Palette.scale;
+                    alignment: start;
+
+                    VerticalLayout {
+                        spacing: 4px * Palette.scale;
+                        Text {
+                            text: "SUPPORTERS";
+                            font-size: 8px * Palette.scale;
+                            font-weight: 800;
+                            letter-spacing: 2.5px * Palette.scale;
+                            color: root.status-color;
+                        }
+                        Text {
+                            text: "Recent Donors";
+                            font-size: 16px * Palette.scale;
+                            font-weight: 800;
+                            color: Palette.text-primary;
+                        }
+                    }
+
+                    if root.is-loading : Text {
+                        text: "Fetching...";
+                        font-size: 12px * Palette.scale;
+                        color: Palette.text-secondary;
+                    }
+
+                    if !root.is-loading && root.donors.length == 0 : Text {
+                        text: "No donors yet.";
+                        font-size: 12px * Palette.scale;
+                        color: Palette.text-secondary;
+                    }
+
+                    if !root.is-loading : VerticalLayout {
+                        spacing: 8px * Palette.scale;
+                        for donor in root.donors : Rectangle {
+                            border-radius: 10px * Palette.scale;
+                            border-width: 1px;
+                            border-color: Palette.card-border;
+                            background: Palette.input-bg;
+
+                            HorizontalLayout {
+                                padding: 14px * Palette.scale;
+                                alignment: space-between;
+
+                                VerticalLayout {
+                                    spacing: 3px * Palette.scale;
+                                    Text {
+                                        text: donor.name;
+                                        font-size: 13px * Palette.scale;
+                                        font-weight: 700;
+                                        color: Palette.text-primary;
+                                    }
+                                    Text {
+                                        text: donor.date;
+                                        font-size: 10px * Palette.scale;
+                                        color: Palette.text-secondary;
+                                    }
+                                }
+
+                                Text {
+                                    text: root.currency + Math.round(donor.amount);
+                                    font-size: 15px * Palette.scale;
+                                    font-weight: 800;
+                                    color: root.status-color;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.sub-view == "PREVIOUS" : Card {
+            vertical-stretch: 1;
+
+            Flickable {
+                width: 100%;
+                height: 100%;
+                interactive: true;
+                content-height: prevGoalsContent.preferred-height;
+
+                prevGoalsContent := VerticalLayout {
+                    width: 100%;
+                    padding: 24px * Palette.scale;
+                    spacing: 12px * Palette.scale;
+                    alignment: start;
+
+                    VerticalLayout {
+                        spacing: 4px * Palette.scale;
+                        Text {
+                            text: "HISTORY";
+                            font-size: 8px * Palette.scale;
+                            font-weight: 800;
+                            letter-spacing: 2.5px * Palette.scale;
+                            color: root.status-color;
+                        }
+                        Text {
+                            text: "Previous Monthly Goals";
+                            font-size: 16px * Palette.scale;
+                            font-weight: 800;
+                            color: Palette.text-primary;
+                        }
+                    }
+
+                    if root.is-loading : Text {
+                        text: "Fetching...";
+                        font-size: 12px * Palette.scale;
+                        color: Palette.text-secondary;
+                    }
+
+                    if !root.is-loading && root.previous-goals.length == 0 : Text {
+                        text: "No previous goals yet.";
+                        font-size: 12px * Palette.scale;
+                        color: Palette.text-secondary;
+                    }
+
+                    if !root.is-loading : VerticalLayout {
+                        spacing: 10px * Palette.scale;
+                        for g in root.previous-goals : Rectangle {
+                            property <float> g-ratio: g.total-amount > 0 ? Math.max(0.0, Math.min(1.0, g.received-amount / g.total-amount)) : 0.0;
+                            property <int> g-pct: Math.round(g-ratio * 100);
+                            property <bool> g-achieved: g.total-amount > 0 && g.received-amount >= g.total-amount;
+                            property <color> g-color: g-pct < 33 ? #ff5e5b : g-pct < 66 ? #f59e0b : #22c55e;
+
+                            border-radius: 10px * Palette.scale;
+                            border-width: 1px;
+                            border-color: g-color.transparentize(0.45);
+                            background: g-color.transparentize(0.88);
+
+                            HorizontalLayout {
+                                padding: 14px * Palette.scale;
+                                alignment: space-between;
+
+                                VerticalLayout {
+                                    spacing: 4px * Palette.scale;
+                                    Text {
+                                        text: g.month;
+                                        font-size: 13px * Palette.scale;
+                                        font-weight: 700;
+                                        color: Palette.text-primary;
+                                    }
+                                    Text {
+                                        text: root.currency + Math.round(g.received-amount) + " / " + root.currency + Math.round(g.total-amount) + " (" + g-pct + "%)";
+                                        font-size: 11px * Palette.scale;
+                                        color: Palette.text-secondary;
+                                    }
+                                }
+
+                                Rectangle {
+                                    width: badge-lbl.preferred-width + 16px * Palette.scale;
+                                    height: 24px * Palette.scale;
+                                    border-radius: 6px * Palette.scale;
+                                    border-width: 1px;
+                                    border-color: g-color.transparentize(0.35);
+                                    background: g-color.transparentize(0.80);
+
+                                    badge-lbl := Text {
+                                        text: g-achieved ? "Achieved" : "Not Achieved";
+                                        font-size: 10px * Palette.scale;
+                                        font-weight: 700;
+                                        color: g-color;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.sub-view == "GOAL" : Card {
+            vertical-stretch: 1;
+
+            Flickable {
+                width: 100%;
+                height: 100%;
+                interactive: true;
+                content-height: donationContent.preferred-height;
+
+                donationContent := VerticalLayout {
+                    width: 100%;
+                    padding: 24px * Palette.scale;
+                    spacing: 20px * Palette.scale;
+                    alignment: start;
+
+                    // Header block
+                    VerticalLayout {
+                        spacing: 6px * Palette.scale;
+                        HorizontalLayout {
+                            alignment: space-between;
+                            Text {
+                                text: "SUPPORT HPR · MONTHLY GOAL";
+                                font-size: 8px * Palette.scale;
+                                font-weight: 800;
+                                letter-spacing: 2.5px * Palette.scale;
+                                color: root.status-color;
+                            }
+                            Text {
+                                text: root.is-loading ? "Fetching..." : root.current-month;
+                                font-size: 10px * Palette.scale;
+                                font-weight: 700;
+                                color: Palette.text-secondary;
+                            }
+                        }
+                        Text {
+                            text: "Monthly Funding Goal";
+                            font-size: 16px * Palette.scale;
+                            font-weight: 800;
+                            color: Palette.text-primary;
+                        }
+                    }
+
+                    // Error notice
+                    if root.error-text != "" : Rectangle {
+                        border-radius: 8px * Palette.scale;
+                        border-width: 1px;
+                        border-color: #f59e0b;
+                        background: #f59e0b20;
+
+                        HorizontalLayout {
+                            padding: 12px * Palette.scale;
+                            Text {
+                                text: root.error-text;
+                                font-size: 11px * Palette.scale;
+                                color: Palette.text-primary;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    // Totals + Progress Bar card
+                    Rectangle {
+                        border-radius: 10px * Palette.scale;
+                        border-width: 1px;
+                        border-color: Palette.card-border;
+                        background: Palette.input-bg;
+
+                        VerticalLayout {
+                            padding: 18px * Palette.scale;
+                            spacing: 14px * Palette.scale;
+
+                            HorizontalLayout {
+                                alignment: space-between;
+
+                                VerticalLayout {
+                                    spacing: 2px * Palette.scale;
+                                    Text {
+                                        text: "RECEIVED";
+                                        font-size: 8px * Palette.scale;
+                                        font-weight: 700;
+                                        letter-spacing: 1.5px * Palette.scale;
+                                        color: Palette.text-secondary;
+                                    }
+                                    Text {
+                                        text: root.is-loading ? "Fetching..." : (root.currency + Math.round(root.received-amount));
+                                        font-size: 22px * Palette.scale;
+                                        font-weight: 800;
+                                        color: root.status-color;
+                                    }
+                                }
+
+                                VerticalLayout {
+                                    spacing: 2px * Palette.scale;
+                                    alignment: end;
+                                    Text {
+                                        text: "MONTHLY GOAL";
+                                        font-size: 8px * Palette.scale;
+                                        font-weight: 700;
+                                        letter-spacing: 1.5px * Palette.scale;
+                                        color: Palette.text-secondary;
+                                        horizontal-alignment: right;
+                                    }
+                                    Text {
+                                        text: root.is-loading ? "Fetching..." : (root.currency + Math.round(root.total-amount));
+                                        font-size: 22px * Palette.scale;
+                                        font-weight: 800;
+                                        color: Palette.text-primary;
+                                        horizontal-alignment: right;
+                                    }
+                                }
+                            }
+
+                            // Progress track
+                            Rectangle {
+                                width: 100%;
+                                height: 14px * Palette.scale;
+                                border-radius: 7px * Palette.scale;
+                                background: Palette.bar-track;
+                                clip: true;
+
+                                Rectangle {
+                                    x: 0;
+                                    y: 0;
+                                    height: 100%;
+                                    width: parent.width * root.progress-ratio;
+                                    border-radius: 7px * Palette.scale;
+                                    background: root.status-color;
+                                    animate width { duration: 250ms; easing: ease-out; }
+                                }
+                            }
+
+                            HorizontalLayout {
+                                alignment: space-between;
+                                Text {
+                                    text: root.is-loading ? "Fetching..." : (root.progress-percent + "% funded");
+                                    font-size: 11px * Palette.scale;
+                                    font-weight: 600;
+                                    color: Palette.text-secondary;
+                                }
+                                if !root.is-loading && root.total-amount > 0 && root.received-amount < root.total-amount : Text {
+                                    text: root.currency + Math.round(root.total-amount - root.received-amount) + " remaining";
+                                    font-size: 11px * Palette.scale;
+                                    color: Palette.text-secondary;
+                                }
+                                if !root.is-loading && root.total-amount > 0 && root.received-amount >= root.total-amount : Text {
+                                    text: "Goal reached!";
+                                    font-size: 11px * Palette.scale;
+                                    font-weight: 700;
+                                    color: #22c55e;
+                                }
+                                if root.is-loading : Text {
+                                    text: "Fetching...";
+                                    font-size: 11px * Palette.scale;
+                                    color: Palette.text-secondary;
+                                }
+                            }
+                        }
+                    }
+
+                    // Dynamic message pulled from Firebase
+                    if root.is-loading || root.message != "" : Rectangle {
+                        border-radius: 10px * Palette.scale;
+                        border-width: 1px;
+                        border-color: Palette.card-border;
+                        background: Palette.input-bg;
+
+                        VerticalLayout {
+                            padding: 18px * Palette.scale;
+                            spacing: 6px * Palette.scale;
+                            Text {
+                                text: root.is-loading ? "Fetching..." : root.message;
+                                font-size: 12px * Palette.scale;
+                                color: Palette.text-primary;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    // Ko-fi CTA button
+                    HorizontalLayout {
+                        alignment: start;
+                        kofi-btn := Rectangle {
+                            width: kofi-lbl.preferred-width + 32px * Palette.scale;
+                            height: 36px * Palette.scale;
+                            border-radius: 8px * Palette.scale;
+                            background: ta-kofi.pressed ? root.status-color.darker(0.15) : ta-kofi.has-hover ? root.status-color.brighter(0.15) : root.status-color;
+
+                            kofi-lbl := Text {
+                                text: "Support on Ko-fi";
+                                font-size: 12px * Palette.scale;
+                                font-weight: 700;
+                                color: #ffffff;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+
+                            ta-kofi := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.open-kofi(); }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if root.confetti-active && root.sub-view == "GOAL" : Rectangle {
+        x: 0;
+        y: 0;
+        width: 100%;
+        height: 100%;
+        clip: true;
+
+        for p[i] in [
+            { x: 0.04, w: 6, h: 12, s: 1.00, d: 0.00, c: #22c55e },
+            { x: 0.09, w: 8, h: 8,  s: 1.15, d: 0.08, c: #f59e0b },
+            { x: 0.14, w: 5, h: 11, s: 0.92, d: 0.03, c: #ff5e5b },
+            { x: 0.19, w: 7, h: 10, s: 1.25, d: 0.12, c: #38bdf8 },
+            { x: 0.24, w: 6, h: 6,  s: 1.05, d: 0.05, c: #a855f7 },
+            { x: 0.29, w: 8, h: 12, s: 0.95, d: 0.15, c: #facc15 },
+            { x: 0.34, w: 5, h: 9,  s: 1.18, d: 0.02, c: #22c55e },
+            { x: 0.39, w: 7, h: 7,  s: 1.08, d: 0.10, c: #ff5e5b },
+            { x: 0.44, w: 6, h: 13, s: 0.90, d: 0.06, c: #38bdf8 },
+            { x: 0.49, w: 8, h: 8,  s: 1.22, d: 0.14, c: #f59e0b },
+            { x: 0.54, w: 5, h: 11, s: 1.02, d: 0.01, c: #a855f7 },
+            { x: 0.59, w: 7, h: 10, s: 1.12, d: 0.09, c: #facc15 },
+            { x: 0.64, w: 6, h: 7,  s: 0.96, d: 0.04, c: #22c55e },
+            { x: 0.69, w: 8, h: 12, s: 1.20, d: 0.13, c: #ff5e5b },
+            { x: 0.74, w: 5, h: 8,  s: 1.06, d: 0.07, c: #38bdf8 },
+            { x: 0.79, w: 7, h: 11, s: 0.94, d: 0.16, c: #f59e0b },
+            { x: 0.84, w: 6, h: 6,  s: 1.16, d: 0.03, c: #a855f7 },
+            { x: 0.89, w: 8, h: 10, s: 1.04, d: 0.11, c: #facc15 },
+            { x: 0.94, w: 5, h: 12, s: 0.98, d: 0.06, c: #22c55e },
+            { x: 0.07, w: 7, h: 9,  s: 1.28, d: 0.20, c: #ff5e5b },
+            { x: 0.17, w: 6, h: 11, s: 0.88, d: 0.24, c: #38bdf8 },
+            { x: 0.27, w: 8, h: 7,  s: 1.10, d: 0.18, c: #f59e0b },
+            { x: 0.37, w: 5, h: 12, s: 1.24, d: 0.22, c: #a855f7 },
+            { x: 0.47, w: 7, h: 8,  s: 0.93, d: 0.26, c: #facc15 },
+            { x: 0.57, w: 6, h: 10, s: 1.14, d: 0.19, c: #22c55e },
+            { x: 0.67, w: 8, h: 12, s: 1.01, d: 0.25, c: #ff5e5b },
+            { x: 0.77, w: 5, h: 7,  s: 1.20, d: 0.21, c: #38bdf8 },
+            { x: 0.87, w: 7, h: 11, s: 0.97, d: 0.23, c: #f59e0b },
+            { x: 0.12, w: 6, h: 9,  s: 1.12, d: 0.28, c: #facc15 },
+            { x: 0.42, w: 8, h: 6,  s: 1.07, d: 0.27, c: #a855f7 },
+            { x: 0.72, w: 5, h: 13, s: 0.91, d: 0.29, c: #22c55e },
+            { x: 0.92, w: 7, h: 8,  s: 1.19, d: 0.22, c: #ff5e5b },
+            { x: 0.05, w: 7, h: 10, s: 1.12, d: 0.30, c: #38bdf8 },
+            { x: 0.11, w: 6, h: 12, s: 0.96, d: 0.34, c: #a855f7 },
+            { x: 0.16, w: 8, h: 7,  s: 1.22, d: 0.38, c: #facc15 },
+            { x: 0.21, w: 5, h: 11, s: 1.04, d: 0.32, c: #22c55e },
+            { x: 0.26, w: 7, h: 8,  s: 0.91, d: 0.41, c: #ff5e5b },
+            { x: 0.31, w: 6, h: 13, s: 1.16, d: 0.36, c: #38bdf8 },
+            { x: 0.36, w: 8, h: 9,  s: 1.02, d: 0.44, c: #f59e0b },
+            { x: 0.41, w: 5, h: 10, s: 1.24, d: 0.33, c: #a855f7 },
+            { x: 0.46, w: 7, h: 12, s: 0.94, d: 0.47, c: #facc15 },
+            { x: 0.51, w: 6, h: 6,  s: 1.10, d: 0.39, c: #22c55e },
+            { x: 0.56, w: 8, h: 11, s: 0.98, d: 0.45, c: #ff5e5b },
+            { x: 0.61, w: 5, h: 9,  s: 1.19, d: 0.35, c: #38bdf8 },
+            { x: 0.66, w: 7, h: 12, s: 1.05, d: 0.49, c: #f59e0b },
+            { x: 0.71, w: 6, h: 7,  s: 0.92, d: 0.42, c: #a855f7 },
+            { x: 0.76, w: 8, h: 10, s: 1.14, d: 0.51, c: #facc15 },
+            { x: 0.81, w: 5, h: 13, s: 1.01, d: 0.37, c: #22c55e },
+            { x: 0.86, w: 7, h: 8,  s: 1.26, d: 0.46, c: #ff5e5b },
+            { x: 0.91, w: 6, h: 11, s: 0.95, d: 0.53, c: #38bdf8 },
+            { x: 0.96, w: 8, h: 9,  s: 1.08, d: 0.40, c: #f59e0b },
+            { x: 0.08, w: 5, h: 12, s: 1.20, d: 0.48, c: #a855f7 },
+            { x: 0.18, w: 7, h: 7,  s: 0.93, d: 0.55, c: #facc15 },
+            { x: 0.28, w: 6, h: 10, s: 1.11, d: 0.43, c: #22c55e },
+            { x: 0.38, w: 8, h: 12, s: 1.03, d: 0.52, c: #ff5e5b },
+            { x: 0.48, w: 5, h: 8,  s: 1.17, d: 0.46, c: #38bdf8 },
+            { x: 0.58, w: 7, h: 11, s: 0.97, d: 0.56, c: #f59e0b },
+            { x: 0.68, w: 6, h: 9,  s: 1.21, d: 0.50, c: #a855f7 },
+            { x: 0.78, w: 8, h: 6,  s: 1.06, d: 0.58, c: #facc15 },
+            { x: 0.88, w: 5, h: 13, s: 0.90, d: 0.54, c: #22c55e },
+            { x: 0.13, w: 7, h: 8,  s: 1.15, d: 0.57, c: #ff5e5b },
+            { x: 0.43, w: 6, h: 11, s: 1.00, d: 0.52, c: #38bdf8 },
+            { x: 0.73, w: 8, h: 10, s: 1.18, d: 0.59, c: #f59e0b },
+            { x: 0.93, w: 5, h: 12, s: 0.94, d: 0.55, c: #a855f7 },
+        ] : Rectangle {
+            property <float> local-t: Math.max(0.0, Math.min(1.0, (root.confetti-t - p.d) / Math.max(0.1, 1.0 - p.d) * p.s));
+            x: parent.width * p.x + Math.sin(local-t * 10rad + i * 1.3rad) * 18px * Palette.scale;
+            y: -20px * Palette.scale + (parent.height + 40px * Palette.scale) * local-t;
+            width: p.w * 1px * Palette.scale;
+            height: p.h * 1px * Palette.scale;
+            border-radius: 2px * Palette.scale;
+            background: p.c;
+            opacity: root.confetti-t < p.d ? 0.0 : (local-t > 0.78 ? (1.0 - local-t) / 0.22 : 1.0);
+        }
+    }
+}
