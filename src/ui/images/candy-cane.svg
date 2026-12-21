@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24">
+  <defs>
+    <clipPath id="cane-clip">
+      <path d="M16.5 8.5 A4.5 4.5 0 0 0 7.5 8.5 L7.5 20.5 A1.75 1.75 0 0 0 11 20.5 L11 8.5 A1 1 0 0 1 13 8.5 A1.75 1.75 0 0 0 16.5 8.5 Z"/>
+    </clipPath>
+  </defs>
+  <!-- White candy cane body -->
+  <path d="M16.5 8.5 A4.5 4.5 0 0 0 7.5 8.5 L7.5 20.5 A1.75 1.75 0 0 0 11 20.5 L11 8.5 A1 1 0 0 1 13 8.5 A1.75 1.75 0 0 0 16.5 8.5 Z" fill="#ffffff"/>
+  <!-- Clipped diagonal red stripes -->
+  <g clip-path="url(#cane-clip)" stroke="#ef4444" stroke-width="2.3">
+    <line x1="5" y1="7" x2="18" y2="1"/>
+    <line x1="5" y1="12" x2="18" y2="6"/>
+    <line x1="5" y1="17" x2="18" y2="11"/>
+    <line x1="5" y1="22" x2="18" y2="16"/>
+    <line x1="5" y1="27" x2="18" y2="21"/>
+  </g>
+  <!-- Crisp subtle outline -->
+  <path d="M16.5 8.5 A4.5 4.5 0 0 0 7.5 8.5 L7.5 20.5 A1.75 1.75 0 0 0 11 20.5 L11 8.5 A1 1 0 0 1 13 8.5 A1.75 1.75 0 0 0 16.5 8.5 Z" fill="none" stroke="#cbd5e1" stroke-width="0.6"/>
+</svg>

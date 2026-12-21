@@ -21,6 +21,7 @@ import { ThemesView } from "./themes-view.slint";
 import { MiscImageView } from "./misc-image-view.slint";
 import { SidebarButtons } from "./sidebar-buttons.slint";
 import { BackButton } from "./back-button.slint";
+import { ChristmasOverlay } from "./christmas-overlay.slint";
 
 import { TimeLog, SwitchHistory, TimeLog_Tab, TimeLog_Project, AppGoalData, TimelineBlock, TimelineMarker } from "./types.slint";
 
@@ -169,6 +170,7 @@ export component MainWindow inherits Window {
     in property <bool>            allowNetworkActivity_S;
     in property <bool>            allowNativeLibraries_S;
     in property <bool>            fullBrightnessBars_S;
+    in property <bool>            christmasMode_S: true;
 
     in property <bool>            allowSidebarCustomization_S;
     in property <bool>            hideSidebarReload_S;
@@ -307,7 +309,9 @@ export component MainWindow inherits Window {
                 Rectangle {
                     y: parent.height - 1px * Palette.scale;
                     height: 1px * Palette.scale;
-                    background: @linear-gradient(90deg, transparent 0%, Palette.divider 40%, Palette.divider 60%, transparent 100%);
+                    background: root.christmasMode_S
+                        ? @linear-gradient(90deg, transparent 0%, #ef444466 25%, #ffffff66 50%, #22c55e66 75%, transparent 100%)
+                        : @linear-gradient(90deg, transparent 0%, Palette.divider 40%, Palette.divider 60%, transparent 100%);
                 }
 
                 HorizontalLayout {
@@ -321,13 +325,28 @@ export component MainWindow inherits Window {
                         spacing: 10px * Palette.scale;
                         alignment: start;
 
-                        Text {
-                            text: "HPR";
-                            color: Palette.text-primary;
-                            font-size: 12px * Palette.scale;
-                            font-weight: 700;
-                            letter-spacing: 4px * Palette.scale;
-                            vertical-alignment: center;
+                        Rectangle {
+                            width: hpr-logo-lbl.preferred-width;
+                            height: parent.height;
+
+                            hpr-logo-lbl := Text {
+                                text: "HPR";
+                                color: Palette.text-primary;
+                                font-size: 12px * Palette.scale;
+                                font-weight: 700;
+                                letter-spacing: 4px * Palette.scale;
+                                vertical-alignment: center;
+                                height: 100%;
+                            }
+
+                            if root.christmasMode_S : Image {
+                                source: @image-url("./images/santa-hat.svg");
+                                width: 17px * Palette.scale;
+                                height: 17px * Palette.scale;
+                                x: -6px * Palette.scale;
+                                y: 4px * Palette.scale;
+                                transform-rotation: -14deg;
+                            }
                         }
 
                         if root.isUpdating_S : HorizontalLayout {
@@ -389,6 +408,14 @@ export component MainWindow inherits Window {
                             font-size: 11px * Palette.scale;
                             letter-spacing: 0.3px * Palette.scale;
                             vertical-alignment: center;
+                        }
+
+                        if root.christmasMode_S : Image {
+                            source: @image-url("./images/candy-cane.svg");
+                            width: 14px * Palette.scale;
+                            height: 14px * Palette.scale;
+                            y: (parent.height - self.height) / 2;
+                            opacity: 0.85;
                         }
 
                         if current-view-mode != "" : Rectangle {
@@ -508,6 +535,7 @@ export component MainWindow inherits Window {
                 peakHour_S: root.peakHour_S;
                 avgFocusSession_S: root.avgFocusSession_S;
                 mostSwitchedTo_S: root.mostSwitchedTo_S;
+                christmasMode_S: root.christmasMode_S;
                 load-live-data => { root.loadLiveData(); root.current-view-mode = "Live"; }
                 load-insights => { root.loadInsights(); }
                 open-details => { root.active-view = "DATA"; }
@@ -542,6 +570,7 @@ export component MainWindow inherits Window {
                 focusDipHour_S: root.focusDipHour_S;
                 deepWorkBeforeNoon_S: root.deepWorkBeforeNoon_S;
                 weekendVsWeekday_S: root.weekendVsWeekday_S;
+                christmasMode_S: root.christmasMode_S;
                 load-insights => { root.loadInsights(); }
             }
 
@@ -593,6 +622,7 @@ export component MainWindow inherits Window {
                 ram-usage: root.ramUsage;
                 loaded-extensions: root.loadedExtensions;
                 active-threads: root.activeThreads;
+                christmasMode_S: root.christmasMode_S;
                 open-kofi => { root.openKofi(); } 
                 open-releases => { root.openReleases(); }
                 open-issues => { root.openIssues(); }
@@ -657,6 +687,7 @@ export component MainWindow inherits Window {
                 allowUpdateChecking_S: root.allowUpdateChecking_S;
                 allowNativeLibraries_S: root.allowNativeLibraries_S;
                 fullBrightnessBars_S: root.fullBrightnessBars_S;
+                christmasMode_S: root.christmasMode_S;
                 useInterpreter_S: root.useThemesEnabled_S;
                 setConfig(param, val) => { root.setConfig(param, val); }
                 allowSidebarCustomization_S: root.allowSidebarCustomization_S;
@@ -702,6 +733,7 @@ export component MainWindow inherits Window {
                 error-text: root.donationError_S;
                 donors: root.donationDonors_S;
                 previous-goals: root.donationPreviousGoals_S;
+                christmasMode_S: root.christmasMode_S;
                 refresh-clicked => { root.fetchDonationInfo(); }
                 open-kofi => { root.openKofi(); }
             }
@@ -1055,5 +1087,8 @@ export component MainWindow inherits Window {
 
         // ── Continent Demographic Prompt ────────────────────────────────────
         // ── Continental Survey Prompt removed ───────────────────────────
+        if root.christmasMode_S : ChristmasOverlay {
+            z: 9;
+        }
     }
 }

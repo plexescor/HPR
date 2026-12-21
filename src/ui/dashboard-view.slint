@@ -17,6 +17,7 @@ export component DashboardView {
     in property <string> peakHour_S;
     in property <string> avgFocusSession_S;
     in property <string> mostSwitchedTo_S;
+    in property <bool> christmasMode_S: true;
 
     callback load-live-data;
     callback load-insights;
@@ -202,13 +203,25 @@ export component DashboardView {
                                 font-size: 9.5px * Palette.scale;
                             }
                         }
-                        Text {
-                            text: root.timePerApp_S.length + " TOTAL";
-                            color: Palette.text-label;
-                            font-size: 9.5px * Palette.scale;
-                            font-weight: 700;
-                            letter-spacing: 1px * Palette.scale;
-                            vertical-alignment: center;
+                        HorizontalLayout {
+                            spacing: 6px * Palette.scale;
+                            alignment: end;
+                            Text {
+                                text: root.timePerApp_S.length + " TOTAL";
+                                color: Palette.text-label;
+                                font-size: 9.5px * Palette.scale;
+                                font-weight: 700;
+                                letter-spacing: 1px * Palette.scale;
+                                vertical-alignment: center;
+                            }
+                            if root.christmasMode_S : Image {
+                                source: @image-url("./images/santa-hat-v2.svg");
+                                width: 16px * Palette.scale;
+                                height: 16px * Palette.scale;
+                                y: (parent.height - self.height) / 2;
+                                transform-rotation: 10deg;
+                                opacity: 0.9;
+                            }
                         }
                     }
 
@@ -377,13 +390,25 @@ export component DashboardView {
                                 font-size: 9.5px * Palette.scale;
                             }
                         }
-                        Text {
-                            text: root.timePerApp_S.length + " TOTAL";
-                            color: Palette.text-label;
-                            font-size: 9.5px * Palette.scale;
-                            font-weight: 700;
-                            letter-spacing: 1px * Palette.scale;
-                            vertical-alignment: center;
+                        HorizontalLayout {
+                            spacing: 6px * Palette.scale;
+                            alignment: end;
+                            Text {
+                                text: root.timePerApp_S.length + " TOTAL";
+                                color: Palette.text-label;
+                                font-size: 9.5px * Palette.scale;
+                                font-weight: 700;
+                                letter-spacing: 1px * Palette.scale;
+                                vertical-alignment: center;
+                            }
+                            if root.christmasMode_S : Image {
+                                source: @image-url("./images/santa-hat-v2.svg");
+                                width: 16px * Palette.scale;
+                                height: 16px * Palette.scale;
+                                y: (parent.height - self.height) / 2;
+                                transform-rotation: 10deg;
+                                opacity: 0.9;
+                            }
                         }
                     }
 

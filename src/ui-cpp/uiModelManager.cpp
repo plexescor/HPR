@@ -374,6 +374,7 @@ void UiModelManager::update(const std::map<std::string, uint64_t> &rawTimeLog,
 				}
 				bool allowNativeLibrariesVal = AppState::configManager.getConfig<bool>("allow-native-libraries", false);
 				bool fullBrightnessBarsVal = AppState::configManager.getConfig<bool>("full-brightness-bars", true);
+				bool christmasModeVal = AppState::configManager.getConfig<bool>("christmas-mode", true);
 
 				bool allowSidebarCustomizationVal =
 					AppState::configManager.getConfig<bool>("allow-sidebar-customization", false);
@@ -467,6 +468,8 @@ void UiModelManager::update(const std::map<std::string, uint64_t> &rawTimeLog,
 					(*handle)->set_allowNativeLibraries_S(allowNativeLibrariesVal);
 				if ((*handle)->get_fullBrightnessBars_S() != fullBrightnessBarsVal)
 					(*handle)->set_fullBrightnessBars_S(fullBrightnessBarsVal);
+				if ((*handle)->get_christmasMode_S() != christmasModeVal)
+					(*handle)->set_christmasMode_S(christmasModeVal);
 
 				if ((*handle)->get_allowSidebarCustomization_S() != allowSidebarCustomizationVal)
 					(*handle)->set_allowSidebarCustomization_S(allowSidebarCustomizationVal);

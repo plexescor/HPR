@@ -11,6 +11,7 @@ export component AboutView {
     in property <string> ram-usage;
     in property <string> loaded-extensions;
     in property <string> active-threads;
+    in property <bool> christmasMode_S: true;
 
     Flickable {
         height: 100%;
@@ -25,8 +26,16 @@ export component AboutView {
                 alignment: start;
                 vertical-stretch: 0;
                 padding-top: 4px * Palette.scale;
+                spacing: 8px * Palette.scale;
 
                 SectionHeader { label: "ABOUT"; }
+
+                if root.christmasMode_S : Image {
+                    source: @image-url("./images/candy-cane-v3.svg");
+                    width: 17px * Palette.scale;
+                    height: 17px * Palette.scale;
+                    y: (parent.height - self.height) / 2;
+                }
             }
 
             // ── Card 1: Author ────────────────────────────────────────────────
@@ -202,7 +211,7 @@ export component AboutView {
                                     ]
 
                                     version-lbl := Text {
-                                        text: "v0.9.17";
+                                        text: "v0.9.18";
                                         font-size: 9px * Palette.scale;
                                         font-weight: 700;
                                         letter-spacing: 2px * Palette.scale;

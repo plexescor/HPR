@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Minimalist flat cone + droop -->
+  <path d="M5 21 C6.5 10.5, 13.5 5.5, 21 6.8 C25.5 7.6, 28.2 11.5, 27.2 16.2 C25 15.5, 23 13.5, 21.5 11.8 C21.6 15.2, 22.6 18.5, 23.8 21 Z" fill="#ef4444"/>
+  <!-- Minimalist pom-pom (no outline) -->
+  <circle cx="27" cy="16.8" r="3.2" fill="#ffffff"/>
+  <!-- Minimalist clean brim (no outline) -->
+  <rect x="3" y="20" width="23" height="5.8" rx="2.9" fill="#ffffff"/>
+</svg>

@@ -98,6 +98,7 @@ export component SettingsView {
     in property <bool> trueHeadless_S;
     in property <bool> allowNativeLibraries_S;
     in property <bool> fullBrightnessBars_S;
+    in property <bool> christmasMode_S: true;
     callback setConfig(string, string);
 
     in property <bool> allowSidebarCustomization_S;
@@ -270,6 +271,15 @@ export component SettingsView {
                         description: "Render application, tab, and project usage bars at 100% brightness instead of dimmed";
                         checked: root.fullBrightnessBars_S;
                         toggled(v) => { root.setConfig("full-brightness-bars", v ? "true" : "false"); }
+                    }
+
+                    Divider {}
+
+                    ToggleSetting {
+                        label: "Christmas Mode";
+                        description: "Subtle falling snow, Santa hat, and candy cane accents";
+                        checked: root.christmasMode_S;
+                        toggled(v) => { root.setConfig("christmas-mode", v ? "true" : "false"); }
                     }
 
                     Divider {}

@@ -22,6 +22,7 @@ export component InsightsView {
     in property <string> focusDipHour_S;
     in property <string> deepWorkBeforeNoon_S;
     in property <string> weekendVsWeekday_S;
+    in property <bool> christmasMode_S: true;
 
     callback load-insights;
 
@@ -35,7 +36,18 @@ export component InsightsView {
             vertical-stretch: 0;
             padding-top: 4px * Palette.scale;
 
-            SectionHeader { label: "INSIGHTS"; }
+            HorizontalLayout {
+                spacing: 8px * Palette.scale;
+                alignment: start;
+                SectionHeader { label: "INSIGHTS"; }
+                if root.christmasMode_S : Image {
+                    source: @image-url("./images/candy-cane-v2.svg");
+                    width: 15px * Palette.scale;
+                    height: 15px * Palette.scale;
+                    y: (parent.height - self.height) / 2;
+                    opacity: 0.9;
+                }
+            }
 
             refreshBtn := Rectangle {
                 width: 72px * Palette.scale;

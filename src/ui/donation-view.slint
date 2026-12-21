@@ -26,6 +26,7 @@ export component DonationView {
     in property <string> error-text: "";
     in property <[DonorEntry]> donors: [];
     in property <[PreviousGoalEntry]> previous-goals: [];
+    in property <bool> christmasMode_S: true;
     in-out property <string> sub-view: "GOAL";
 
     callback refresh-clicked();
@@ -387,12 +388,23 @@ export component DonationView {
                         spacing: 6px * Palette.scale;
                         HorizontalLayout {
                             alignment: space-between;
-                            Text {
-                                text: "SUPPORT HPR · MONTHLY GOAL";
-                                font-size: 8px * Palette.scale;
-                                font-weight: 800;
-                                letter-spacing: 2.5px * Palette.scale;
-                                color: root.status-color;
+                            HorizontalLayout {
+                                spacing: 6px * Palette.scale;
+                                alignment: start;
+                                Text {
+                                    text: "SUPPORT HPR · MONTHLY GOAL";
+                                    font-size: 8px * Palette.scale;
+                                    font-weight: 800;
+                                    letter-spacing: 2.5px * Palette.scale;
+                                    color: root.status-color;
+                                    vertical-alignment: center;
+                                }
+                                if root.christmasMode_S : Image {
+                                    source: @image-url("./images/candy-cane-v3.svg");
+                                    width: 13px * Palette.scale;
+                                    height: 13px * Palette.scale;
+                                    y: (parent.height - self.height) / 2;
+                                }
                             }
                             Text {
                                 text: root.is-loading ? "Fetching..." : root.current-month;
@@ -401,11 +413,22 @@ export component DonationView {
                                 color: Palette.text-secondary;
                             }
                         }
-                        Text {
-                            text: "Monthly Funding Goal";
-                            font-size: 16px * Palette.scale;
-                            font-weight: 800;
-                            color: Palette.text-primary;
+                        HorizontalLayout {
+                            spacing: 6px * Palette.scale;
+                            alignment: start;
+                            if root.christmasMode_S : Image {
+                                source: @image-url("./images/santa-hat-v3.svg");
+                                width: 18px * Palette.scale;
+                                height: 18px * Palette.scale;
+                                y: (parent.height - self.height) / 2;
+                                transform-rotation: -12deg;
+                            }
+                            Text {
+                                text: "Monthly Funding Goal";
+                                font-size: 16px * Palette.scale;
+                                font-weight: 800;
+                                color: Palette.text-primary;
+                            }
                         }
                     }
 

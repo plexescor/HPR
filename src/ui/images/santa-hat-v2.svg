@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Tall curved cone -->
+  <path d="M6 21 C8 9.5, 16 4.5, 22 6.5 C26.5 8, 28.5 13, 27 17 C24.5 15.5, 22.5 13, 21.5 11.5 C21.8 15, 22.5 18.5, 23.8 21 Z" fill="#ef4444"/>
+  <!-- Pom-pom -->
+  <circle cx="27" cy="17.2" r="3.1" fill="#ffffff" stroke="#cbd5e1" stroke-width="0.8"/>
+  <!-- Fluffy scalloped cloud brim -->
+  <g fill="#ffffff" stroke="#cbd5e1" stroke-width="0.8">
+    <circle cx="6.5" cy="22.8" r="3"/>
+    <circle cx="10.8" cy="22.6" r="3.2"/>
+    <circle cx="15.2" cy="22.5" r="3.3"/>
+    <circle cx="19.6" cy="22.6" r="3.2"/>
+    <circle cx="23.5" cy="22.8" r="3"/>
+  </g>
+  <!-- Inner white fill to hide overlapping strokes -->
+  <rect x="6.2" y="20.4" width="17.5" height="4.8" rx="2.4" fill="#ffffff"/>
+</svg>

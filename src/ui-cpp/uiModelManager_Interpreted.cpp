@@ -425,6 +425,7 @@ void UiModelManager::update_Interpreted(
 				}
 				bool allowNativeLibrariesVal = AppState::configManager.getConfig<bool>("allow-native-libraries", false);
 				bool fullBrightnessBarsVal = AppState::configManager.getConfig<bool>("full-brightness-bars", true);
+				bool christmasModeVal = AppState::configManager.getConfig<bool>("christmas-mode", true);
 
 				bool allowSidebarCustomizationVal =
 					AppState::configManager.getConfig<bool>("allow-sidebar-customization", false);
@@ -506,6 +507,7 @@ void UiModelManager::update_Interpreted(
 					setPropIfChanged("showContinentPrompt_S", slint::interpreter::Value(false));
 				setPropIfChanged("allowNativeLibraries_S", slint::interpreter::Value(allowNativeLibrariesVal));
 				setPropIfChanged("fullBrightnessBars_S", slint::interpreter::Value(fullBrightnessBarsVal));
+				setPropIfChanged("christmasMode_S", slint::interpreter::Value(christmasModeVal));
 
 				setPropIfChanged("allowSidebarCustomization_S",
 								 slint::interpreter::Value(allowSidebarCustomizationVal));

@@ -1,0 +1,51 @@
+import { Palette } from "./palette.slint";
+
+export component ChristmasOverlay inherits Rectangle {
+    width: 100%;
+    height: 100%;
+    clip: true;
+
+    for p[i] in [
+        { x: 0.03, sz: 10, s: 0.075, d: 0.12, o: 0.34, amp: 10, rot: 45deg  },
+        { x: 0.07, sz: 8,  s: 0.055, d: 0.45, o: 0.25, amp: 7,  rot: -60deg },
+        { x: 0.11, sz: 14, s: 0.095, d: 0.78, o: 0.42, amp: 14, rot: 90deg  },
+        { x: 0.15, sz: 9,  s: 0.065, d: 0.23, o: 0.28, amp: 9,  rot: -40deg },
+        { x: 0.19, sz: 12, s: 0.085, d: 0.61, o: 0.38, amp: 12, rot: 75deg  },
+        { x: 0.23, sz: 8,  s: 0.050, d: 0.90, o: 0.22, amp: 6,  rot: -80deg },
+        { x: 0.27, sz: 15, s: 0.105, d: 0.33, o: 0.46, amp: 15, rot: 55deg  },
+        { x: 0.31, sz: 9,  s: 0.070, d: 0.67, o: 0.30, amp: 9,  rot: -50deg },
+        { x: 0.35, sz: 11, s: 0.080, d: 0.05, o: 0.36, amp: 11, rot: 65deg  },
+        { x: 0.39, sz: 8,  s: 0.060, d: 0.52, o: 0.26, amp: 8,  rot: -70deg },
+        { x: 0.43, sz: 13, s: 0.090, d: 0.84, o: 0.40, amp: 13, rot: 85deg  },
+        { x: 0.47, sz: 10, s: 0.072, d: 0.19, o: 0.32, amp: 10, rot: -45deg },
+        { x: 0.51, sz: 9,  s: 0.058, d: 0.41, o: 0.27, amp: 8,  rot: 50deg  },
+        { x: 0.55, sz: 15, s: 0.100, d: 0.74, o: 0.44, amp: 14, rot: -90deg },
+        { x: 0.59, sz: 8,  s: 0.052, d: 0.29, o: 0.22, amp: 7,  rot: 40deg  },
+        { x: 0.63, sz: 12, s: 0.082, d: 0.63, o: 0.37, amp: 12, rot: -65deg },
+        { x: 0.67, sz: 10, s: 0.068, d: 0.95, o: 0.31, amp: 10, rot: 70deg  },
+        { x: 0.71, sz: 9,  s: 0.062, d: 0.14, o: 0.29, amp: 9,  rot: -55deg },
+        { x: 0.75, sz: 14, s: 0.092, d: 0.48, o: 0.41, amp: 13, rot: 80deg  },
+        { x: 0.79, sz: 8,  s: 0.054, d: 0.81, o: 0.24, amp: 7,  rot: -75deg },
+        { x: 0.83, sz: 12, s: 0.088, d: 0.37, o: 0.39, amp: 11, rot: 60deg  },
+        { x: 0.87, sz: 11, s: 0.074, d: 0.70, o: 0.33, amp: 10, rot: -48deg },
+        { x: 0.91, sz: 15, s: 0.098, d: 0.08, o: 0.45, amp: 14, rot: 95deg  },
+        { x: 0.95, sz: 9,  s: 0.064, d: 0.56, o: 0.28, amp: 8,  rot: -62deg },
+        { x: 0.09, sz: 10, s: 0.066, d: 0.88, o: 0.26, amp: 9,  rot: 48deg  },
+        { x: 0.29, sz: 12, s: 0.078, d: 0.25, o: 0.35, amp: 11, rot: -82deg },
+        { x: 0.49, sz: 8,  s: 0.056, d: 0.69, o: 0.24, amp: 7,  rot: 52deg  },
+        { x: 0.69, sz: 13, s: 0.094, d: 0.17, o: 0.40, amp: 13, rot: -68deg },
+        { x: 0.89, sz: 10, s: 0.076, d: 0.50, o: 0.32, amp: 10, rot: 72deg  },
+        { x: 0.98, sz: 8,  s: 0.058, d: 0.92, o: 0.23, amp: 6,  rot: -50deg },
+    ] : Image {
+        property <float> t: Math.mod((animation-tick() / 1s) * p.s + p.d, 1.0);
+        source: Palette.is-dark
+            ? (Math.mod(i, 3) == 0 ? @image-url("./images/snowflake.svg") : Math.mod(i, 3) == 1 ? @image-url("./images/snowflake-v2.svg") : @image-url("./images/snowflake-v3.svg"))
+            : (Math.mod(i, 3) == 0 ? @image-url("./images/snowflake-light.svg") : Math.mod(i, 3) == 1 ? @image-url("./images/snowflake-light-v2.svg") : @image-url("./images/snowflake-light-v3.svg"));
+        x: parent.width * p.x + Math.sin(t * 6.283rad + i * 1.1rad) * p.amp * 1px * Palette.scale;
+        y: -18px * Palette.scale + (parent.height + 36px * Palette.scale) * t;
+        width: p.sz * 1px * Palette.scale;
+        height: p.sz * 1px * Palette.scale;
+        transform-rotation: p.rot * t;
+        opacity: p.o * (t < 0.08 ? t / 0.08 : (t > 0.88 ? (1.0 - t) / 0.12 : 1.0));
+    }
+}
