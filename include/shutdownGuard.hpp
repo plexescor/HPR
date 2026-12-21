@@ -31,6 +31,8 @@ inline void forceTerminate(int exitCode = 0)
 
 inline void armWatchdog(int timeoutMs = 1500)
 {
+	g_watchdogArmed.store(false);
+	g_shutdownComplete.store(false);
 	bool expected = false;
 	if (!g_watchdogArmed.compare_exchange_strong(expected, true))
 	{

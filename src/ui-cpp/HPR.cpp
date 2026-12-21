@@ -549,6 +549,7 @@ void HPR::run()
 	std::println("Exited event loop");
 	saveWindowGeometry();
 	running = false; // Safety net flag change
+	pauseCv.notify_all();
 
 	if (tracker.joinable())
 	{
