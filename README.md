@@ -19,10 +19,6 @@ A huge thank you to our supporters keeping HPR active!
 
 ---
 
-> **On Slint 1.17 and tray support:** I'm aware Slint 1.17 shipped with built-in tray icon support. I'm not upgrading to it. Slint's tray implementation doesn't work reliably across all platforms HPR targets - Waybar in particular has no usable support. Until Slint's tray story improves across the board, I'm keeping my native `libdbus-1` / Win32 approach which I know works everywhere HPR runs.
-
----
-
 <p align="center">
   <img src="./assets/logo_1254png.png" alt="HPR Logo" width="300"/>
 </p>
@@ -31,7 +27,7 @@ A huge thank you to our supporters keeping HPR active!
 
 <p align="center">
   <img src="https://img.shields.io/badge/status-active_development-brightgreen?style=flat-square" />
-  <img src="https://img.shields.io/badge/version-v0.9.14-blue?style=flat-square" />
+  <img src="https://img.shields.io/badge/version-v0.9.16-blue?style=flat-square" />
   <img src="https://img.shields.io/badge/language-C%2B%2B23-orange?style=flat-square" />
   <img src="https://img.shields.io/badge/UI-Slint_1.18.1-purple?style=flat-square" />
   <img src="https://img.shields.io/badge/DB-SQLite3_bundled-lightgrey?style=flat-square" />
@@ -652,8 +648,8 @@ If HPR has been useful to you, a Ko-fi helps keep development going: [ko-fi.com/
 
 <p align="center">
   <sub>
-    Active development &nbsp;|&nbsp; v0.9.14 &nbsp;|&nbsp;
+    Active development &nbsp;|&nbsp; v0.9.16 &nbsp;|&nbsp;
     Hyprland · GNOME · KDE Plasma · Cinnamon · niri · Windows 10/11 (unmaintained) &nbsp;|&nbsp;
-    C++23 · Slint 1.18.1 · SQLite3 amalgamation · sqlite_modern_cpp · Lua 5.4 · sol2
+    C++23 · Slint 1.19.0 · SQLite3 amalgamation · sqlite_modern_cpp · Lua 5.4 · sol2
   </sub>
 </p>
