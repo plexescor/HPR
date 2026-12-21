@@ -12,6 +12,8 @@ cmake-build-relwithdebinfo
 .idea
 .clangd
 compile_flags.txt
+tests/logs/
+tests/__pycache__
 # Slint extracted folders
 external/Slint-cpp-*/
 external/slint-lsp/

@@ -102,63 +102,74 @@ void ExtensionManager::runExtension(std::shared_ptr<LoadedExtension> extPtr)
 	auto &ext = *extPtr;
 	try
 	{
-
-		sol::optional<std::string> authorName = ext.lua["HPR"]["authorName"];
-		sol::optional<std::string> extensionName = ext.lua["HPR"]["extensionName"];
-
-		sol::optional<bool> useLegacyAPISuffix = ext.lua["HPR"]["useLegacyAPISuffix"];
-
-		// IF EXTENSION DOESNT HAVE a name or author name then make it random AF
-		auto genRandom = []() -> std::string
-		{
-			static const char chars[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKL"
-										"MNOPQRSTUVWXYZ0123456789";
-			std::string result;
-			for (int i = 0; i < 14; ++i)
-				result += chars[rand() % (sizeof(chars) - 1)];
-			return result;
-		};
-
-		std::string resolvedAuthor = authorName.value_or("anon_" + genRandom());
-		std::string resolvedName = extensionName.value_or("ext_" + genRandom());
-
-		if (useLegacyAPISuffix.has_value())
-		{
-			ext.useLegacyAPISuffix = useLegacyAPISuffix.value();
-		}
-
-		sol::optional<bool> useHPRTablePrefix = ext.lua["HPR"]["useHPRTablePrefix"];
-		if (useHPRTablePrefix.has_value())
-		{
-			ext.useHPRTablePrefix = useHPRTablePrefix.value();
-		}
-
-		ext.identity = {resolvedAuthor, resolvedName};
-
-		sol::optional<sol::object> versionSupportObj = ext.lua["HPR"]["versionSupport"];
+		std::string resolvedAuthor;
+		std::string resolvedName;
 		std::vector<std::string> versionsVec;
 		bool hasVersionSupport = false;
+		sol::function init;
+		sol::function onTick;
+		sol::function onExit;
 
-		if (versionSupportObj.has_value() && versionSupportObj.value().is<sol::table>())
 		{
-			hasVersionSupport = true;
-			sol::table vTable = versionSupportObj.value().as<sol::table>();
-			for (auto &pair : vTable)
+			std::lock_guard<std::recursive_mutex> luaLock(ext.luaMutex);
+
+			sol::optional<std::string> authorName = ext.lua["HPR"]["authorName"];
+			sol::optional<std::string> extensionName = ext.lua["HPR"]["extensionName"];
+			sol::optional<bool> useLegacyAPISuffix = ext.lua["HPR"]["useLegacyAPISuffix"];
+
+			// IF EXTENSION DOESNT HAVE a name or author name then make it random AF
+			auto genRandom = []() -> std::string
 			{
-				if (pair.second.is<std::string>())
+				static const char chars[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKL"
+											"MNOPQRSTUVWXYZ0123456789";
+				std::string result;
+				for (int i = 0; i < 14; ++i)
+					result += chars[rand() % (sizeof(chars) - 1)];
+				return result;
+			};
+
+			resolvedAuthor = authorName.value_or("anon_" + genRandom());
+			resolvedName = extensionName.value_or("ext_" + genRandom());
+
+			if (useLegacyAPISuffix.has_value())
+			{
+				ext.useLegacyAPISuffix = useLegacyAPISuffix.value();
+			}
+
+			sol::optional<bool> useHPRTablePrefix = ext.lua["HPR"]["useHPRTablePrefix"];
+			if (useHPRTablePrefix.has_value())
+			{
+				ext.useHPRTablePrefix = useHPRTablePrefix.value();
+			}
+
+			ext.identity = {resolvedAuthor, resolvedName};
+
+			sol::optional<sol::object> versionSupportObj = ext.lua["HPR"]["versionSupport"];
+			if (versionSupportObj.has_value() && versionSupportObj.value().is<sol::table>())
+			{
+				hasVersionSupport = true;
+				sol::table vTable = versionSupportObj.value().as<sol::table>();
+				for (auto &pair : vTable)
 				{
-					std::string vStr = pair.second.as<std::string>();
-					if (!vStr.empty() && (vStr[0] == 'v' || vStr[0] == 'V'))
+					if (pair.second.is<std::string>())
 					{
-						vStr = vStr.substr(1);
+						std::string vStr = pair.second.as<std::string>();
+						if (!vStr.empty() && (vStr[0] == 'v' || vStr[0] == 'V'))
+						{
+							vStr = vStr.substr(1);
+						}
+						versionsVec.push_back(vStr);
 					}
-					versionsVec.push_back(vStr);
 				}
 			}
-		}
 
-		ext.versionSupport = versionsVec;
-		ext.hasVersionSupport = hasVersionSupport;
+			ext.versionSupport = versionsVec;
+			ext.hasVersionSupport = hasVersionSupport;
+
+			init = ext.lua["init"];
+			onTick = ext.lua["onTick"];
+			onExit = ext.lua["onExit"];
+		}
 
 		checkCompatibility(ext);
 
@@ -176,9 +187,6 @@ void ExtensionManager::runExtension(std::shared_ptr<LoadedExtension> extPtr)
 			AppState::state.extensionMap[ext.identity] = info;
 		}
 		int sleepTime = 1000; // ms
-		sol::function init = ext.lua["init"];
-		sol::function onTick = ext.lua["onTick"];
-		sol::function onExit = ext.lua["onExit"];
 
 		// Special case for official HPR-Store
 		// used to fix the dynamic lib versioning hell

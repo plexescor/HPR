@@ -26,14 +26,17 @@ HPR.authorName = "Plexescor"
 HPR.versionSupport = { "0.9.7", "0.9.8" }
 
 function init()
+    print("[netio] init() started")
     -- 1. Test HPR.parseISO8601
     -- "2024-05-21T14:30:00.500Z" -> 1716301800500 ms
     local isoStr = "2024-05-21T14:30:00.500Z"
     local ms = HPR.parseISO8601(isoStr)
     if ms == 1716301800500 then
+        print("[netio] ParseISO8601 -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/netio.csv", "ParseISO8601", "PASSED")
     else
         HPR.log("NetIOJsonIso", "parseISO8601 failed, got: " .. tostring(ms))
+        print("[netio] ParseISO8601 -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/netio.csv", "ParseISO8601", "FAILED")
     end
 
@@ -45,9 +48,11 @@ function init()
     local urlVal = HPR.parseJSON(rawJson, "data.url")
     
     if type(tbl) == "table" and tbl.name == "firefox" and tbl.active == true and urlVal == "https://example.com" then
+        print("[netio] ParseJSON -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/netio.csv", "ParseJSON", "PASSED")
     else
         HPR.log("NetIOJsonIso", "parseJSON failed")
+        print("[netio] ParseJSON -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/netio.csv", "ParseJSON", "FAILED")
     end
 
@@ -57,9 +62,11 @@ function init()
     local inputTable = { name = "firefox", active = true }
     local jsonStr = HPR.toJSON(inputTable)
     if type(jsonStr) == "string" and string.find(jsonStr, '"name":"firefox"', 1, true) and string.find(jsonStr, '"active":true', 1, true) then
+        print("[netio] ToJSON -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/netio.csv", "ToJSON", "PASSED")
     else
         HPR.log("NetIOJsonIso", "toJSON failed, got: " .. tostring(jsonStr))
+        print("[netio] ToJSON -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/netio.csv", "ToJSON", "FAILED")
     end
 

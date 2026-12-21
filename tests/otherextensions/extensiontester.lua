@@ -29,6 +29,7 @@ local extensionAuthor_Common = "Plexescor"
 HPR.useLegacyAPISuffix = true
 
 function init()
+    print("[otherextensions] init() started")
 
     local findCount = 0
     HPR.sleep_E(2000)
@@ -38,11 +39,13 @@ function init()
         if (ext.extensionName == extension1 and ext.authorName == extensionAuthor_Common) then
             findCount = findCount + 1
             HPR.log_E("ExtensionTester", "Found loaded extension: " .. ext.extensionName .. " by " .. ext.authorName)
+            print("[otherextensions] GetLoadedExtensions -> PASSED")
             HPR.writeCsv_E(HPR.getExtensionDir_E() .. "output/extensiontester.csv", "GetLoadedExtensions", "PASSED")
         
         elseif (ext.extensionName == extension2 and ext.authorName == extensionAuthor_Common) then
             findCount = findCount + 1
             HPR.log_E("ExtensionTester", "Found loaded extension: " .. ext.extensionName .. " by " .. ext.authorName)
+            print("[otherextensions] GetLoadedExtensions -> PASSED")
             HPR.writeCsv_E(HPR.getExtensionDir_E() .. "output/extensiontester.csv", "GetLoadedExtensions", "PASSED")
         
         end
@@ -50,6 +53,7 @@ function init()
 
     if (findCount ~= 2) then
         HPR.log_E("ExtensionTester", "Did not find both expected extensions. Found: " .. findCount)
+        print("[otherextensions] GetLoadedExtensions -> FAILED")
         HPR.writeCsv_E(HPR.getExtensionDir_E() .. "output/extensiontester.csv", "GetLoadedExtensions", "FAILED")
     end
 
@@ -73,9 +77,11 @@ function init()
 
     if (findCount ~= 0) then
         HPR.log_E("ExtensionTester", "Found extensions that should have been unloaded. Found: " .. findCount)
+        print("[otherextensions] UnloadExtension -> FAILED")
         HPR.writeCsv_E(HPR.getExtensionDir_E() .. "output/extensiontester.csv", "UnloadExtension", "FAILED")
     else
         HPR.log_E("ExtensionTester", "Successfully unloaded both extensions.")
+        print("[otherextensions] UnloadExtension -> PASSED")
         HPR.writeCsv_E(HPR.getExtensionDir_E() .. "output/extensiontester.csv", "UnloadExtension", "PASSED")
     end
 end

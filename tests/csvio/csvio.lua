@@ -43,14 +43,17 @@ local dir = nil
 local out = nil
 
 function init()
+    print("[csvio] init() started")
     dir = HPR.getExtensionDir()
     out = dir .. "output/csvio.csv"
 
     -- GetExtensionDir
     if dir ~= (expectedDir .. "/") and dir ~= (expectedDir .. "\\") then
         HPR.log("CSV I/O", "getExtensionDir() returned unexpected value: " .. dir)
+        print("[csvio] GetExtensionDir -> FAILED")
         HPR.writeCsv(out, "GetExtensionDir", "FAILED")
     else
+        print("[csvio] GetExtensionDir -> PASSED")
         HPR.writeCsv(out, "GetExtensionDir", "PASSED")
     end
 
@@ -58,12 +61,15 @@ function init()
     local dir2 = HPR.getExtensionPath()
     if dir2 ~= (expectedDir .. "/") and dir2 ~= (expectedDir .. "\\") then
         HPR.log("CSV I/O", "getExtensionPath() returned unexpected value: " .. dir2)
+        print("[csvio] GetExtensionPath -> FAILED")
         HPR.writeCsv(out, "GetExtensionPath", "FAILED")
     else
+        print("[csvio] GetExtensionPath -> PASSED")
         HPR.writeCsv(out, "GetExtensionPath", "PASSED")
     end
 
     -- WriteCSV
+    print("[csvio] WriteCSV -> PASSED")
     HPR.writeCsv(out, "WriteCSV", "PASSED")
 
     -- ReadCSV (resolved in onTick via PENDING sentinel)
@@ -75,16 +81,20 @@ function init()
     -- WriteCSV_MultiValue
     local ok = HPR.writeCsv(dir .. "output/multivalue_test.csv", "player", "Alice", 99, true)
     if ok then
+        print("[csvio] WriteCSV_MultiValue -> PASSED")
         HPR.writeCsv(out, "WriteCSV_MultiValue", "PASSED")
     else
+        print("[csvio] WriteCSV_MultiValue -> FAILED")
         HPR.writeCsv(out, "WriteCSV_MultiValue", "FAILED")
     end
 
     -- ReadCSV_MultiValue_Key
     local row = HPR.readCsv(dir .. "output/multivalue_test.csv", "player")
     if type(row) == "table" and row[1] == "Alice" and row[2] == 99 and row[3] == true then
+        print("[csvio] ReadCSV_MultiValue_Key -> PASSED")
         HPR.writeCsv(out, "ReadCSV_MultiValue_Key", "PASSED")
     else
+        print("[csvio] ReadCSV_MultiValue_Key -> FAILED")
         HPR.writeCsv(out, "ReadCSV_MultiValue_Key", "FAILED")
     end
 
@@ -92,8 +102,10 @@ function init()
     HPR.writeCsv(dir .. "output/multivalue_test.csv", "score", 42)
     local sv = HPR.readCsv(dir .. "output/multivalue_test.csv", "score")
     if type(sv) == "number" and sv == 42 then
+        print("[csvio] ReadCSV_SingleValue_BackwardCompat -> PASSED")
         HPR.writeCsv(out, "ReadCSV_SingleValue_BackwardCompat", "PASSED")
     else
+        print("[csvio] ReadCSV_SingleValue_BackwardCompat -> FAILED")
         HPR.writeCsv(out, "ReadCSV_SingleValue_BackwardCompat", "FAILED")
     end
 
@@ -107,8 +119,10 @@ function init()
         and type(all["score"]) == "number"
         and all["score"] == 42
     then
+        print("[csvio] ReadCSV_MultiValue_FullFile -> PASSED")
         HPR.writeCsv(out, "ReadCSV_MultiValue_FullFile", "PASSED")
     else
+        print("[csvio] ReadCSV_MultiValue_FullFile -> FAILED")
         HPR.writeCsv(out, "ReadCSV_MultiValue_FullFile", "FAILED")
     end
 
@@ -121,16 +135,20 @@ function init()
         and updRow[2] == 1
         and updRow[3] == false
     then
+        print("[csvio] WriteCSV_UpdateRow -> PASSED")
         HPR.writeCsv(out, "WriteCSV_UpdateRow", "PASSED")
     else
+        print("[csvio] WriteCSV_UpdateRow -> FAILED")
         HPR.writeCsv(out, "WriteCSV_UpdateRow", "FAILED")
     end
 
     -- ReadCSV_KeyNotFound: missing key must return empty string
     local missing = HPR.readCsv(dir .. "output/multivalue_test.csv", "no_such_key")
     if missing == "" then
+        print("[csvio] ReadCSV_KeyNotFound -> PASSED")
         HPR.writeCsv(out, "ReadCSV_KeyNotFound", "PASSED")
     else
+        print("[csvio] ReadCSV_KeyNotFound -> FAILED")
         HPR.writeCsv(out, "ReadCSV_KeyNotFound", "FAILED")
     end
 
@@ -138,10 +156,14 @@ function init()
     HPR.writeCsv(dir .. "output/numeric_test.csv", "pi", 3.14)
     local pi = HPR.readCsv(dir .. "output/numeric_test.csv", "pi")
     if type(pi) == "number" and math.abs(pi - 3.14) < 0.0001 then
+        print("[csvio] WriteCSV_NumericValue -> PASSED")
         HPR.writeCsv(out, "WriteCSV_NumericValue", "PASSED")
+        print("[csvio] ReadCSV_NumericValue -> PASSED")
         HPR.writeCsv(out, "ReadCSV_NumericValue", "PASSED")
     else
+        print("[csvio] WriteCSV_NumericValue -> FAILED")
         HPR.writeCsv(out, "WriteCSV_NumericValue", "FAILED")
+        print("[csvio] ReadCSV_NumericValue -> FAILED")
         HPR.writeCsv(out, "ReadCSV_NumericValue", "FAILED")
     end
 
@@ -149,10 +171,14 @@ function init()
     HPR.writeCsv(dir .. "output/bool_test.csv", "flag", true)
     local bv = HPR.readCsv(dir .. "output/bool_test.csv", "flag")
     if bv == true then
+        print("[csvio] WriteCSV_BoolValue -> PASSED")
         HPR.writeCsv(out, "WriteCSV_BoolValue", "PASSED")
+        print("[csvio] ReadCSV_BoolValue -> PASSED")
         HPR.writeCsv(out, "ReadCSV_BoolValue", "PASSED")
     else
+        print("[csvio] WriteCSV_BoolValue -> FAILED")
         HPR.writeCsv(out, "WriteCSV_BoolValue", "FAILED")
+        print("[csvio] ReadCSV_BoolValue -> FAILED")
         HPR.writeCsv(out, "ReadCSV_BoolValue", "FAILED")
     end
 
@@ -165,10 +191,14 @@ function init()
         and mr[3] == false
         and mr[4] == "world"
     then
+        print("[csvio] WriteCSV_MixedTypes -> PASSED")
         HPR.writeCsv(out, "WriteCSV_MixedTypes", "PASSED")
+        print("[csvio] ReadCSV_MixedTypes -> PASSED")
         HPR.writeCsv(out, "ReadCSV_MixedTypes", "PASSED")
     else
+        print("[csvio] WriteCSV_MixedTypes -> FAILED")
         HPR.writeCsv(out, "WriteCSV_MixedTypes", "FAILED")
+        print("[csvio] ReadCSV_MixedTypes -> FAILED")
         HPR.writeCsv(out, "ReadCSV_MixedTypes", "FAILED")
     end
 
@@ -178,6 +208,7 @@ end
 function onTick(delta)
     local val = HPR.readCsv(out, "ReadCSV")
     if val == "PENDING" then
+        print("[csvio] ReadCSV -> PASSED")
         HPR.writeCsv(out, "ReadCSV", "PASSED")
     end
 end
@@ -186,8 +217,10 @@ function onExit()
     -- DeleteCSV (original test)
     local result = HPR.deleteCsv(dir .. "output/test.csv")
     if result then
+        print("[csvio] DeleteCSV -> PASSED")
         HPR.writeCsv(out, "DeleteCSV", "PASSED")
     else
+        print("[csvio] DeleteCSV -> FAILED")
         HPR.writeCsv(out, "DeleteCSV", "FAILED")
     end
 

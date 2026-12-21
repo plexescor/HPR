@@ -17,10 +17,11 @@
 -- =============================================================================
 
 HPR.extensionName = "Dynamic Config"
-HPR.authorName = "Plexescor""
-HPR.versionSupport = { "0.9.8", "0.9.9", "0.9.10", "0.9.11", "0.9.12", "0.9.13", "0.9.14" }
+HPR.authorName = "Plexescor"
+HPR.versionSupport = { "0.9.8", "0.9.9", "0.9.10", "0.9.11", "0.9.12", "0.9.13", "0.9.14", "0.9.15", "0.9.16", "0.9.17" }
 
 function init()
+    print("[dynamicconfig] init() started")
     -- test useHPRTablePrefix (default true)
     local testSuccess = true
 
@@ -42,8 +43,10 @@ function init()
     HPR.setUseHPRTablePrefix(false)
 
     if testSuccess then
+        print("[dynamicconfig] GlobalAPI -> PASSED")
         writeCsv(getExtensionDir() .. "output/dynamicconfig.csv", "GlobalAPI", "PASSED")
     else
+        print("[dynamicconfig] GlobalAPI -> FAILED")
         writeCsv(getExtensionDir() .. "output/dynamicconfig.csv", "GlobalAPI", "FAILED")
     end
 
@@ -65,8 +68,10 @@ function init()
     if writeCsv_E ~= nil then suffixSuccess = false end
 
     if suffixSuccess then
+        print("[dynamicconfig] LegacySuffix -> PASSED")
         writeCsv(getExtensionDir() .. "output/dynamicconfig.csv", "LegacySuffix", "PASSED")
     else
+        print("[dynamicconfig] LegacySuffix -> FAILED")
         writeCsv(getExtensionDir() .. "output/dynamicconfig.csv", "LegacySuffix", "FAILED")
     end
 
@@ -105,8 +110,10 @@ function init()
     setLegacyAPISuffix_E(false)
 
     if versionSuccess then
+        print("[dynamicconfig] VersionSupport -> PASSED")
         writeCsv(getExtensionDir() .. "output/dynamicconfig.csv", "VersionSupport", "PASSED")
     else
+        print("[dynamicconfig] VersionSupport -> FAILED")
         writeCsv(getExtensionDir() .. "output/dynamicconfig.csv", "VersionSupport", "FAILED")
     end
 

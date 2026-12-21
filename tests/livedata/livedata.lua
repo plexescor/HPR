@@ -24,7 +24,8 @@ HPR.extensionName = "Live Data Tester"
 HPR.authorName = "Plexescor"
 
 function init()
-    HPR.sleep(4000) -- give user time to go to insights page
+    print("[livedata] init() started")
+    HPR.sleep(15000) -- give user time to go to insights page
     local log_App = HPR.getLiveTimeLogPerApp()
     local log_Tab = HPR.getLiveTimeLogPerTab()
     local log_Project = HPR.getLiveTimeLogPerProject()
@@ -52,32 +53,42 @@ function init()
     end
 
     if next(log_App) ~= nil then
+        print("[livedata] GetLiveTimeLogApp -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/livedata.csv", "GetLiveTimeLogApp", "PASSED")
     else
+        print("[livedata] GetLiveTimeLogApp -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/livedata.csv", "GetLiveTimeLogApp", "FAILED")
     end
 
     if next(log_Tab) ~= nil then
+        print("[livedata] GetLiveTimeLogTab -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/livedata.csv", "GetLiveTimeLogTab", "PASSED")
     else
+        print("[livedata] GetLiveTimeLogTab -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/livedata.csv", "GetLiveTimeLogTab", "FAILED")
     end
 
     if next(log_Project) ~= nil then
+        print("[livedata] GetLiveTimeLogProject -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/livedata.csv", "GetLiveTimeLogProject", "PASSED")
     else
+        print("[livedata] GetLiveTimeLogProject -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/livedata.csv", "GetLiveTimeLogProject", "FAILED")
     end
 
     if scores ~= nil and #scores > 0 then
+        print("[livedata] GetProductivityScores -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/livedata.csv", "GetProductivityScores", "PASSED")
     else
+        print("[livedata] GetProductivityScores -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/livedata.csv", "GetProductivityScores", "FAILED")
     end
 
     if scores_Hourly ~= nil and #scores_Hourly > 0 then
+        print("[livedata] GetProductivityScores_Hourly -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/livedata.csv", "GetProductivityScores_Hourly", "PASSED")
     else
+        print("[livedata] GetProductivityScores_Hourly -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/livedata.csv", "GetProductivityScores_Hourly", "FAILED")
     end
 end

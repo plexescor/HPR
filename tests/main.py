@@ -12,6 +12,7 @@ Add new test suite folder names to TEST_SUITES below.
 """
 
 import atexit
+from datetime import datetime
 import os
 import platform
 import shutil
@@ -35,6 +36,16 @@ TEST_SUITES: list[str] = [
     "ui",
     "logger",
     "dynamicconfig",
+    "systeminfo",
+    "limitsgoals",
+    "themesinfo",
+    "events",
+    "aliases",
+    "dbpaths",
+    "database",
+    "analytics",
+    "ui_extra",
+    "lifecycle_mgmt",
 ]
 
 # Suite-specific expected CSV key lists
@@ -106,6 +117,83 @@ LIVEDATA_KEYS: list[str] = [
 
 UI_KEYS: list[str] = ["ShowUIPopup"]
 LOGGER_KEYS: list[str] = ["LogTest"]
+SYSTEMINFO_KEYS: list[str] = [
+    "GetExtensionAbsoluteDir",
+    "GetOsName",
+    "GetEnvironmentName",
+    "GetSystemConfig",
+]
+LIMITSGOALS_KEYS: list[str] = [
+    "GetLimit_Unset",
+    "SetLimit",
+    "GetLimit_Set",
+    "GetGoal_Unset",
+    "SetGoal",
+    "GetGoal_Set",
+]
+THEMESINFO_KEYS: list[str] = [
+    "GetThemeNames",
+    "GetCurrentThemeName",
+]
+EVENTS_KEYS: list[str] = [
+    "Connect",
+    "Emit",
+    "Disconnect",
+]
+ALIASES_KEYS: list[str] = [
+    "GetAlias",
+    "GetAlias_Tab",
+    "GetAlias_Project",
+    "GetReverseAlias",
+    "GetReverseAlias_Tab",
+    "GetReverseAlias_Project",
+]
+DBPATHS_KEYS: list[str] = [
+    "GetDbPathForDate",
+]
+DATABASE_KEYS: list[str] = [
+    "DbExecute",
+    "DbQuery",
+    "DbQueryPath",
+    "DbQueryNumber",
+    "DbQueryRange",
+    "GetLoadedHistDbPath",
+    "DbQueryHistorical",
+]
+ANALYTICS_KEYS: list[str] = [
+    "GenerateInsights",
+    "GetMostUsed",
+    "GetTotalTrackedTime",
+    "GetSwitchCount",
+    "GetMostSwitchedFrom",
+    "GetMostSwitchedTo",
+    "GetMostFocusedSession",
+    "GetMostProductiveHour",
+    "GetEscapePattern",
+    "GetReturnRate",
+    "GetAvgFocusSession",
+    "GetMostDistractedDay",
+    "GetProductiveDaysThisWeek",
+    "GetScreenTimeVsAverage",
+    "GetFocusDipHour",
+    "GetDeepWorkRelativeNoon_Random",
+    "GetWeekendVsWeekday",
+]
+UI_EXTRA_KEYS: list[str] = [
+    "ShowNotification",
+    "HideUi",
+    "ShowUi",
+    "SetUiProperty",
+    "SetUiImage",
+    "RegisterUiCallback",
+]
+LIFECYCLE_MGMT_KEYS: list[str] = [
+    "ReloadMyself",
+    "ReloadExtension",
+    "RefreshExtensions",
+    "ApplyTheme",
+    "QuitUi",
+]
 
 # Master dictionary mapping suite names to their sublists of expected keys
 EXPECTED_CSV_KEYS: dict[str, list[str]] = {
@@ -120,6 +208,16 @@ EXPECTED_CSV_KEYS: dict[str, list[str]] = {
     "ui": UI_KEYS,
     "logger": LOGGER_KEYS,
     "dynamicconfig": DYNAMICCONFIG_KEYS,
+    "systeminfo": SYSTEMINFO_KEYS,
+    "limitsgoals": LIMITSGOALS_KEYS,
+    "themesinfo": THEMESINFO_KEYS,
+    "events": EVENTS_KEYS,
+    "aliases": ALIASES_KEYS,
+    "dbpaths": DBPATHS_KEYS,
+    "database": DATABASE_KEYS,
+    "analytics": ANALYTICS_KEYS,
+    "ui_extra": UI_EXTRA_KEYS,
+    "lifecycle_mgmt": LIFECYCLE_MGMT_KEYS,
 }
 
 
@@ -411,12 +509,32 @@ def main() -> None:
     print()
     copy_suites(selected_suites, ext_dir)
 
-    # 7. Launch HPR (blocks until HPR closes)
+    # 7. Launch HPR (tee stdout+stderr live to terminal and tests/logs/HH-MM-SS:DD-MM-YY.log)
+    logs_dir = SCRIPT_DIR / "logs"
+    logs_dir.mkdir(parents=True, exist_ok=True)
+    log_path = logs_dir / datetime.now().strftime("%H-%M-%S:%d-%m-%y.log")
+
     print(f"\n[INFO] Launching HPR: {hpr_binary}")
+    print(f"[INFO] Capturing output to: {log_path}")
     print("-" * 60)
     try:
-        proc = subprocess.run([str(hpr_binary)], check=False)
-        print(f"\n[INFO] HPR exited with code {proc.returncode}.")
+        with open(log_path, "w", encoding="utf-8", errors="replace") as log_file:
+            proc = subprocess.Popen(
+                [str(hpr_binary)],
+                stdout=subprocess.PIPE,
+                stderr=subprocess.STDOUT,
+                text=True,
+                bufsize=1,
+            )
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                sys.stdout.write(line)
+                sys.stdout.flush()
+                log_file.write(line)
+                log_file.flush()
+            ret = proc.wait()
+        print(f"\n[INFO] HPR exited with code {ret}.")
+        print(f"[INFO] Log saved to: {log_path}")
     except FileNotFoundError:
         print(f"[ERROR] Could not launch HPR binary: {hpr_binary}")
 

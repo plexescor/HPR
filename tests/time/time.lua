@@ -36,6 +36,7 @@ HPR.authorName = "Plexescor"
 HPR.versionSupport = { "0.9.7", "0.9.8" }
 
 function init()
+    print("[time] init() started")
     local testTime = 1718012345678 -- Mon Jun 10 2024
 
     local formattedTime = HPR.formatTime_HHMMSS(testTime)
@@ -49,50 +50,64 @@ function init()
 
     -- 1. formatTime_HHMMSS returns duration string e.g. "477225h 39m 5s"
     if type(formattedTime) == "string" and string.find(formattedTime, "s", 1, true) then
+        print("[time] FormatTime_HHMMSS -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "FormatTime_HHMMSS", "PASSED")
     else
+        print("[time] FormatTime_HHMMSS -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "FormatTime_HHMMSS", "FAILED")
     end
 
     -- 2. convertToDate_DDMMYY returns "DD-MM-YY"
     if type(date) == "string" and string.match(date, "^%d%d%-%d%d%-%d%d$") then
+        print("[time] ConvertToDate_DDMMYY -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "ConvertToDate_DDMMYY", "PASSED")
     else
+        print("[time] ConvertToDate_DDMMYY -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "ConvertToDate_DDMMYY", "FAILED")
     end
 
     -- 3. convertToDate_MMYY returns "MM-YY"
     if type(dateShort) == "string" and string.match(dateShort, "^%d%d%-%d%d$") then
+        print("[time] ConvertToDate_MMYY -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "ConvertToDate_MMYY", "PASSED")
     else
+        print("[time] ConvertToDate_MMYY -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "ConvertToDate_MMYY", "FAILED")
     end
 
     -- 4. convertToTime_HHMMSS_12 returns lowercase 12h time e.g. "03:39:05 pm"
     if type(time12) == "string" and string.match(time12, "^%d%d:%d%d:%d%d %a%a$") then
+        print("[time] ConvertToTime_HHMMSS_12 -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "ConvertToTime_HHMMSS_12", "PASSED")
     else
+        print("[time] ConvertToTime_HHMMSS_12 -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "ConvertToTime_HHMMSS_12", "FAILED")
     end
 
     -- 5. parseDate_DDMMYY returns non-zero timestamp ms
     if type(timeStamp) == "number" and timeStamp > 0 then
+        print("[time] ParseDate_DDMMYY -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "ParseDate_DDMMYY", "PASSED")
     else
+        print("[time] ParseDate_DDMMYY -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "ParseDate_DDMMYY", "FAILED")
     end
 
     -- 6. parseDate_MMYY returns non-zero timestamp ms
     if type(timeStampShort) == "number" and timeStampShort > 0 then
+        print("[time] ParseDate_MMYY -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "ParseDate_MMYY", "PASSED")
     else
+        print("[time] ParseDate_MMYY -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "ParseDate_MMYY", "FAILED")
     end
 
     -- 7. extractMMYY_from_DDMMYY extracts MM-YY from DD-MM-YY string
     if type(extracted) == "string" and extracted == string.sub(date, 4) then
+        print("[time] ExtractMMYY_from_DDMMYY -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "ExtractMMYY_from_DDMMYY", "PASSED")
     else
+        print("[time] ExtractMMYY_from_DDMMYY -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "ExtractMMYY_from_DDMMYY", "FAILED")
     end
 
@@ -105,8 +120,10 @@ function init()
     -- HPR.log(HPR.extensionName, "Sleep test: expected ~767ms, got " .. (sleepEnd - sleepStart) .. "ms")
     -- Windows jitters a bit, so allow 200ms margin of error
     if math.abs((sleepEnd - sleepStart) - 767) < 200 then
+        print("[time] Sleep -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "Sleep", "PASSED")
     else
+        print("[time] Sleep -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "Sleep", "FAILED")
     end
 
@@ -132,8 +149,10 @@ function init()
     end
 
     if string.len(result) > 7 then
+        print("[time] GetTime_MS -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "GetTime_MS", "PASSED")
     else
+        print("[time] GetTime_MS -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/time.csv", "GetTime_MS", "FAILED")
     end
 end

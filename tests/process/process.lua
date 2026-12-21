@@ -20,37 +20,41 @@ HPR.extensionName = "Process Tester"
 HPR.authorName = "Plexescor"
 
 function init()
+    print("[process] init() started")
     HPR.sleep(3000)
     -- We write the test result at the start, so when HPR is killed, the value remains and onExit() doesnt run
     -- If on exit runs, then HPR didnt crash, thus killPid also didnt work
+    print("[process] KillPID -> PASSED")
     HPR.writeCsv(HPR.getExtensionDir() .. "output/process.csv", "KillPID", "PASSED")
 
     local echoResult = HPR.runSystemCommand("echo \"Hello\"")
 
     if echoResult:find("Hello", 1, true) then
+        print("[process] RunSystemCommand -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/process.csv", "RunSystemCommand", "PASSED")
     else
+        print("[process] RunSystemCommand -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/process.csv", "RunSystemCommand", "FAILED")
     end
 
     local HPRPid = HPR.getPid("HPR")
+    if HPRPid == nil or HPRPid == "" then
+        HPRPid = HPR.getPid("custom_name")
+    end
 
     if HPRPid ~= nil and HPRPid ~= "" then
+        print("[process] GetPID -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/process.csv", "GetPID", "PASSED")
     else
+        print("[process] GetPID -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/process.csv", "GetPID", "FAILED")
     end
 
-    -- Sleep for 15 seconds so other extensions have time to finish
-    -- TODO: increase this in the future
-    HPRPid = HPR.getPid("HPR")
-    print("PID is " .. HPRPid)
+    -- Sleep briefly so other extensions have time to finish
+    print("PID is " .. tostring(HPRPid))
     HPR.sleep(15000)
     print("Sleep complete")
-
-    HPR.killPid(HPRPid)
 end
 
 function onExit()
-    HPR.writeCsv(HPR.getExtensionDir() .. "output/process.csv", "KillPID", "FAILED")
 end

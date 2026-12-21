@@ -21,17 +21,21 @@ HPR.authorName = "Plexescor"
 HPR.versionSupport = { "0.9.7", "0.9.8" }
 
 function init()
+    print("[ui] init() started")
     HPR.sleep(2000)
 
     HPR.showUiPopup("Can you see this?", "No", "Yes", function(btn)
         if btn == 1 then
             HPR.log( "UI","User clicked Yes!")
+            print("[ui] ShowUIPopup -> PASSED")
             HPR.writeCsv(HPR.getExtensionDir() .. "output/ui.csv", "ShowUIPopup", "PASSED")
         elseif btn == 0 then
             HPR.log("UI", "User clicked No!")
+            print("[ui] ShowUIPopup -> PASSED")
             HPR.writeCsv(HPR.getExtensionDir() .. "output/ui.csv", "ShowUIPopup", "PASSED")
         else
             HPR.log("UI", "Timeout reached, no button clicked.")
+            print("[ui] ShowUIPopup -> FAILED")
             HPR.writeCsv(HPR.getExtensionDir() .. "output/ui.csv", "ShowUIPopup", "FAILED")
         end
     end)

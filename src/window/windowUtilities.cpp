@@ -150,8 +150,6 @@ const std::vector<std::string> blockedCommands = {
 	// Cron / scheduled tasks
 	"crontab ",
 	"crontab\t",
-	"at ",
-	"at\t",
 
 	// Firewall / networking config
 	"iptables ",

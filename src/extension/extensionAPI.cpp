@@ -423,12 +423,25 @@ void ExtensionManager::registerFunctions(LoadedExtension &ext)
 	});
 
 	registerFunction("dbExecute" + suffix, [this](std::string sql, sol::optional<std::vector<std::string>> params)
-	{ dbManager->executeSQL(sql, params.value_or(std::vector<std::string>{})); });
+	{
+		if (!dbManager)
+			return;
+		dbManager->executeSQL(sql, params.value_or(std::vector<std::string>{}));
+	});
 
 	registerFunction("dbQuery" + suffix, [this](std::string sql, sol::optional<std::vector<std::string>> params)
-	{ return dbManager->querySQL(sql, params.value_or(std::vector<std::string>{})); });
+	{
+		if (!dbManager)
+			return std::vector<std::map<std::string, std::string>>{};
+		return dbManager->querySQL(sql, params.value_or(std::vector<std::string>{}));
+	});
 
-	registerFunction("getLoadedHistDbPath" + suffix, [this]() { return dbManager->getLoadedHistDbPath(); });
+	registerFunction("getLoadedHistDbPath" + suffix, [this]() -> std::string
+	{
+		if (!dbManager)
+			return "";
+		return dbManager->getLoadedHistDbPath();
+	});
 
 	registerFunction("dbQueryHistorical" + suffix, [this](std::string sql, sol::optional<std::vector<std::string>> params)
 	{
@@ -488,6 +501,10 @@ void ExtensionManager::registerFunctions(LoadedExtension &ext)
 											   []() { return AppState::historicalData_State.isLoaded; });
 		}
 
+		if (!dbManager)
+		{
+			return std::vector<std::map<std::string, std::string>>{};
+		}
 		std::string histPath = dbManager->getLoadedHistDbPath();
 		if (histPath.empty())
 		{
@@ -501,13 +518,19 @@ void ExtensionManager::registerFunctions(LoadedExtension &ext)
 
 	registerFunction("dbQueryPath" + suffix,
 		[this](std::string dbPath, std::string sql, sol::optional<std::vector<std::string>> params)
-	{ return dbManager->querySQL_Path(dbPath, sql, params.value_or(std::vector<std::string>{})); });
+	{
+		if (!dbManager)
+			return std::vector<std::map<std::string, std::string>>{};
+		return dbManager->querySQL_Path(dbPath, sql, params.value_or(std::vector<std::string>{}));
+	});
 
 	registerFunction("dbQueryNumber" + suffix,
 		[this,
 		 suffix](int days, std::string mode, std::string sql,
 				 sol::optional<std::vector<std::string>> params) -> std::vector<std::map<std::string, std::string>>
 	{
+		if (!dbManager)
+			return {};
 		auto p = params.value_or(std::vector<std::string>{});
 		auto fut = std::async(std::launch::async,
 							  [this, days, mode, sql, p]() { return dbManager->dbQueryNumber(days, mode, sql, p); });
@@ -526,6 +549,8 @@ void ExtensionManager::registerFunctions(LoadedExtension &ext)
 		 suffix](std::string dateFrom, std::string dateTo, std::string mode, std::string sql,
 				 sol::optional<std::vector<std::string>> params) -> std::vector<std::map<std::string, std::string>>
 	{
+		if (!dbManager)
+			return {};
 		auto p = params.value_or(std::vector<std::string>{});
 		auto fut = std::async(std::launch::async, [this, dateFrom, dateTo, mode, sql, p]()
 							  { return dbManager->dbQueryRange(dateFrom, dateTo, mode, sql, p); });

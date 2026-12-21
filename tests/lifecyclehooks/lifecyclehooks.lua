@@ -35,6 +35,8 @@ local iteration = 0
 local expectedDelta = 500
 
 function init()
+    print("[lifecyclehooks] init() started")
+    print("[lifecyclehooks] Init -> PASSED")
     HPR.writeCsv(HPR.getExtensionDir() .. "output/lifecyclehooks.csv", "Init", "PASSED")
     return expectedDelta
 end
@@ -42,9 +44,11 @@ end
 function onTick(delta)
     if (iteration ~= 0) then
         if math.abs(delta - expectedDelta) <= 100 then
+            print("[lifecyclehooks] Tick -> PASSED")
             HPR.writeCsv(HPR.getExtensionDir() .. "output/lifecyclehooks.csv", "Tick", "PASSED")
             -- HPR.log("Tick delta: " .. delta .. "ms, expected: " .. expectedDelta .. "ms")
         else
+            print("[lifecyclehooks] Tick -> FAILED")
             HPR.writeCsv(HPR.getExtensionDir() .. "output/lifecyclehooks.csv", "Tick", "FAILED")
             -- HPR.log("Tick delta: " .. delta .. "ms, expected: " .. expectedDelta .. "ms")
         end
@@ -54,9 +58,11 @@ function onTick(delta)
 end
 
 function onExit()
+    print("[lifecyclehooks] Exit -> PASSED")
     HPR.writeCsv(HPR.getExtensionDir() .. "output/lifecyclehooks.csv", "Exit", "PASSED")
 end
 
 function onAction()
+    print("[lifecyclehooks] Action -> PASSED")
     HPR.writeCsv(HPR.getExtensionDir() .. "output/lifecyclehooks.csv", "Action", "PASSED")
 end

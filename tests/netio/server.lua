@@ -20,6 +20,7 @@ HPR.versionSupport = { "0.9.7", "0.9.8" }
 local testPort = 18888
 
 function init()
+    print("[netio] init() started")
     HPR.sleep(1000) -- Stagger startup to prevent CSV write collisions
     local started = false
     local attempts = 0

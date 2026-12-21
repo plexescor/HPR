@@ -17,6 +17,7 @@ HPR.authorName = "Plexescor"
 HPR.versionSupport = { "0.9.7", "0.9.8" }
 
 function init()
+    print("[logger] init() started")
     HPR.log(HPR.extensionName, "test_log")
 
     local timeMs = HPR.getTime_MS()
@@ -37,8 +38,10 @@ function init()
 
     if string.find(result, "test_log") then
         HPR.log(HPR.extensionName, result)
+        print("[logger] LogTest -> PASSED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/logger.csv", "LogTest", "PASSED")
     else
+        print("[logger] LogTest -> FAILED")
         HPR.writeCsv(HPR.getExtensionDir() .. "output/logger.csv", "LogTest", "FAILED")
     end
 end

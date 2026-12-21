@@ -210,6 +210,7 @@ int main(int argc, char *argv[])
 
 	DatabaseManager dbm;
 	dbm.run();
+	ext.dbManager = &dbm;
 	ext.run();
 
 	#ifdef __linux__
@@ -247,7 +248,6 @@ int main(int argc, char *argv[])
 		#endif
 
 		cwm.detectAndSetBackend();
-		ext.run();
 		cwm.run();
 
 		// block main thread indefinitely
