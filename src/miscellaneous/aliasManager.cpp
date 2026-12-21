@@ -65,6 +65,7 @@ void AliasManager::loadAliases()
 chrome,Chrome
 google,Chrome
 chromium,Chrome
+helium,Helium
 msedge,Edge
 edge,Edge
 firefox,Firefox

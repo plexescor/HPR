@@ -157,6 +157,7 @@ void PatternAnalyzer::initialiseCategoryFilePath()
 # ============================================================================
 
 chrome,BROWSER
+helium,BROWSER
 google,BROWSER
 chromium,BROWSER
 msedge,BROWSER

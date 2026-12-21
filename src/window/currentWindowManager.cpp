@@ -155,7 +155,8 @@ void CurrentWindowManager::getCurrentWindow_Loop()
 		// title
 		else if (lowerWindowName.contains("chrome") || lowerWindowName.contains("chromium") ||
 				 lowerWindowName.contains("edge") || lowerWindowName.contains("firefox") ||
-				 lowerWindowName.contains("brave") || lowerWindowName.contains("zen"))
+				 lowerWindowName.contains("brave") || lowerWindowName.contains("zen") ||
+				 lowerWindowName.contains("helium"))
 		{
 			tab = getCurrentTitle();
 		}
@@ -236,7 +237,8 @@ void CurrentWindowManager::getCurrentWindow_Loop()
 				if (!tab.empty() &&
 				(lowerTabName.contains("chrome") || lowerTabName.contains("chromium") ||
 					lowerTabName.contains("edge") || lowerTabName.contains("firefox") ||
-					lowerTabName.contains("brave") || lowerTabName.contains("zen")))
+					lowerTabName.contains("brave") || lowerTabName.contains("zen")    ||
+					lowerTabName.contains("helium")))
 				{
 					AppState::state.currentTab = tab;
 					AppState::state.timeLog_PerTab[tab] +=
