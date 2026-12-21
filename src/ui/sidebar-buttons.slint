@@ -129,14 +129,6 @@ export component SidebarButtons {
             clicked => { root.activeViewChanged("THEMES"); }
         }
 
-        if !allowSidebarCustomization_S || !hideSidebarKofi_S : SidebarButton {
-            position: root.position;
-            icon: @image-url("./images/ko-fi.svg");
-            icon-light: @image-url("./images/ko-fi-light.svg");
-            tip: "Donations";
-            clicked => { root.activeViewChanged("DONATION"); }
-        }
-
         if !allowSidebarCustomization_S || !hideSidebarFeedback_S : SidebarButton {
             position: root.position;
             icon: @image-url("./images/message.svg");
@@ -151,6 +143,14 @@ export component SidebarButtons {
             icon-light: @image-url("./images/about-light.svg");
             tip: "About";
             clicked => { root.activeViewChanged("ABOUT"); }
+        }
+
+        if !allowSidebarCustomization_S || !hideSidebarKofi_S : SidebarButton {
+            position: root.position;
+            icon: @image-url("./images/ko-fi.svg");
+            icon-light: @image-url("./images/ko-fi-light.svg");
+            tip: "Love";
+            clicked => { root.activeViewChanged("DONATION"); }
         }
     }
 
@@ -257,14 +257,6 @@ export component SidebarButtons {
             clicked => { root.activeViewChanged("THEMES"); }
         }
 
-        if !allowSidebarCustomization_S || !hideSidebarKofi_S : SidebarButton {
-            position: root.position;
-            icon: @image-url("./images/ko-fi.svg");
-            icon-light: @image-url("./images/ko-fi-light.svg");
-            tip: "Donations";
-            clicked => { root.activeViewChanged("DONATION"); }
-        }
-
         if !allowSidebarCustomization_S || !hideSidebarFeedback_S : SidebarButton {
             position: root.position;
             icon: @image-url("./images/message.svg");
@@ -279,6 +271,14 @@ export component SidebarButtons {
             icon-light: @image-url("./images/about-light.svg");
             tip: "About";
             clicked => { root.activeViewChanged("ABOUT"); }
+        }
+
+        if !allowSidebarCustomization_S || !hideSidebarKofi_S : SidebarButton {
+            position: root.position;
+            icon: @image-url("./images/ko-fi.svg");
+            icon-light: @image-url("./images/ko-fi-light.svg");
+            tip: "Love";
+            clicked => { root.activeViewChanged("DONATION"); }
         }
     }
 }
