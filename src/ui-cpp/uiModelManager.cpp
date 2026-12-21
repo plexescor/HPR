@@ -374,7 +374,6 @@ void UiModelManager::update(const std::map<std::string, uint64_t> &rawTimeLog,
 				}
 				bool allowNativeLibrariesVal = AppState::configManager.getConfig<bool>("allow-native-libraries", false);
 				bool fullBrightnessBarsVal = AppState::configManager.getConfig<bool>("full-brightness-bars", true);
-				bool showContinentPromptVal = allowNetworkVal && !AppState::configManager.isContinentPromptAnswered();
 
 				bool allowSidebarCustomizationVal =
 					AppState::configManager.getConfig<bool>("allow-sidebar-customization", false);
@@ -464,8 +463,6 @@ void UiModelManager::update(const std::map<std::string, uint64_t> &rawTimeLog,
 					(*handle)->set_updateProgress_S(updateProgressVal);
 				if ((*handle)->get_updateStatusText_S() != slint::SharedString(updateStatusTextVal))
 					(*handle)->set_updateStatusText_S(slint::SharedString(updateStatusTextVal));
-					if ((*handle)->get_showContinentPrompt_S() != showContinentPromptVal)
-					(*handle)->set_showContinentPrompt_S(showContinentPromptVal);
 				if ((*handle)->get_allowNativeLibraries_S() != allowNativeLibrariesVal)
 					(*handle)->set_allowNativeLibraries_S(allowNativeLibrariesVal);
 				if ((*handle)->get_fullBrightnessBars_S() != fullBrightnessBarsVal)

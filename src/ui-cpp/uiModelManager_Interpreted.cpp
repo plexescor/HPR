@@ -425,7 +425,6 @@ void UiModelManager::update_Interpreted(
 				}
 				bool allowNativeLibrariesVal = AppState::configManager.getConfig<bool>("allow-native-libraries", false);
 				bool fullBrightnessBarsVal = AppState::configManager.getConfig<bool>("full-brightness-bars", true);
-				bool showContinentPromptVal = allowNetworkVal && !AppState::configManager.isContinentPromptAnswered();
 
 				bool allowSidebarCustomizationVal =
 					AppState::configManager.getConfig<bool>("allow-sidebar-customization", false);
@@ -504,7 +503,7 @@ void UiModelManager::update_Interpreted(
 				setPropIfChanged("isUpdating_S", slint::interpreter::Value(isUpdatingVal));
 				setPropIfChanged("updateProgress_S", slint::interpreter::Value((double)updateProgressVal));
 				setPropIfChanged("updateStatusText_S", slint::interpreter::Value(slint::SharedString(updateStatusTextVal)));
-					setPropIfChanged("showContinentPrompt_S", slint::interpreter::Value(showContinentPromptVal));
+					setPropIfChanged("showContinentPrompt_S", slint::interpreter::Value(false));
 				setPropIfChanged("allowNativeLibraries_S", slint::interpreter::Value(allowNativeLibrariesVal));
 				setPropIfChanged("fullBrightnessBars_S", slint::interpreter::Value(fullBrightnessBarsVal));
 
