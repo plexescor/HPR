@@ -26,7 +26,7 @@ export component DonationView {
     in property <string> error-text: "";
     in property <[DonorEntry]> donors: [];
     in property <[PreviousGoalEntry]> previous-goals: [];
-    in property <bool> christmasMode_S: true;
+    in property <bool> christmasMode_S: false;
     in-out property <string> sub-view: "GOAL";
 
     callback refresh-clicked();

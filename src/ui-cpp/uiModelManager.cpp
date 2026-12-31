@@ -374,7 +374,7 @@ void UiModelManager::update(const std::map<std::string, uint64_t> &rawTimeLog,
 				}
 				bool allowNativeLibrariesVal = AppState::configManager.getConfig<bool>("allow-native-libraries", false);
 				bool fullBrightnessBarsVal = AppState::configManager.getConfig<bool>("full-brightness-bars", true);
-				bool christmasModeVal = AppState::configManager.getConfig<bool>("christmas-mode", true);
+				bool christmasModeVal = AppState::configManager.getConfig<bool>("christmas-mode", false);
 
 				bool allowSidebarCustomizationVal =
 					AppState::configManager.getConfig<bool>("allow-sidebar-customization", false);

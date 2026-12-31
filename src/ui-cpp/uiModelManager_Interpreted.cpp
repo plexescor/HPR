@@ -425,7 +425,7 @@ void UiModelManager::update_Interpreted(
 				}
 				bool allowNativeLibrariesVal = AppState::configManager.getConfig<bool>("allow-native-libraries", false);
 				bool fullBrightnessBarsVal = AppState::configManager.getConfig<bool>("full-brightness-bars", true);
-				bool christmasModeVal = AppState::configManager.getConfig<bool>("christmas-mode", true);
+				bool christmasModeVal = AppState::configManager.getConfig<bool>("christmas-mode", false);
 
 				bool allowSidebarCustomizationVal =
 					AppState::configManager.getConfig<bool>("allow-sidebar-customization", false);
